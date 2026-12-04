@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ระบบจัดการคิวร้านค้า - Smart Canteen</title>
+  <link href="https://fonts.googleapis.com/css2?family=Prompt:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="../src/css/style.css" />
+</head>
+<body>
+  <nav class="navbar">
+    <div class="container nav-content">
+      <a href="../index.html" class="brand">🍱 SmartCanteen</a>
+      <div class="nav-links">
+        <a href="../index.html">สั่งอาหาร / จองคิว</a>
+        <a href="queue-board.html">กระดานเรียกคิว</a>
+        <a href="kitchen.html" class="active">สำหรับร้านค้า</a>
+      </div>
+    </div>
+  </nav>
+
+  <main class="container">
+    <section class="card">
+      <div class="card-header">
+        <h2>รายการออเดอร์และคิวทั้งหมด (Real-time)</h2>
+      </div>
+      <div class="table-responsive">
+        <table class="order-table">
+          <thead>
+            <tr>
+              <th>คิว</th>
+              <th>ผู้สั่ง (รหัส)</th>
+              <th>เวลารับ</th>
+              <th>รายการอาหาร</th>
+              <th>ยอดรวม</th>
+              <th>สถานะ</th>
+              <th>จัดการ</th>
+            </tr>
+          </thead>
+          <tbody id="kitchen-orders-body">
+            <!-- ข้อมูลจาก Firebase -->
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <script type="module" src="../src/js/app.js"></script>
+</body>
+</html>

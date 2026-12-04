@@ -1,0 +1,9 @@
+{
+  "name": "smart-canteen-queue",
+  "version": "1.0.0",
+  "description": "ระบบบริหารจัดการคิวและสั่งอาหารล่วงหน้าสำหรับโรงอาหาร",
+  "private": true,
+  "scripts": {
+    "dev": "npx serve ."
+  }
+}

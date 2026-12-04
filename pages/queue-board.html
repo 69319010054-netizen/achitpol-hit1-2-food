@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>กระดานสถานะคิว - Smart Canteen</title>
+  <link href="https://fonts.googleapis.com/css2?family=Prompt:wght@400;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="../src/css/style.css" />
+</head>
+<body>
+  <nav class="navbar">
+    <div class="container nav-content">
+      <a href="../index.html" class="brand">🍱 SmartCanteen</a>
+      <div class="nav-links">
+        <a href="../index.html">สั่งอาหาร / จองคิว</a>
+        <a href="queue-board.html" class="active">กระดานเรียกคิว</a>
+        <a href="kitchen.html">สำหรับร้านค้า</a>
+      </div>
+    </div>
+  </nav>
+
+  <main class="container">
+    <div class="board-grid">
+      <section class="card board-col">
+        <h2 class="text-warning">⏳ กำลังปรุงอาหาร (Preparing)</h2>
+        <div id="preparing-list" class="queue-cards"></div>
+      </section>
+
+      <section class="card board-col">
+        <h2 class="text-success">✅ พร้อมรับอาหารแล้ว (Ready)</h2>
+        <div id="ready-list" class="queue-cards"></div>
+      </section>
+    </div>
+  </main>
+
+  <script type="module" src="../src/js/app.js"></script>
+</body>
+</html>
