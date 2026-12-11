@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>ระบบสั่งอาหารล่วงหน้าโรงอาหาร (Firebase)</title>
+    <title>ระบบสั่งอาหารล่วงหน้าโรงอาหาร</title>
     <!-- ฟอนต์ภาษาไทย Prompt -->
     <link href="https://fonts.googleapis.com/css2?family=Prompt:wght@400;500;600;700&display=swap" rel="stylesheet">
     <!-- Tailwind CSS -->
@@ -27,9 +27,7 @@
 </head>
 <body class="min-h-screen pb-28">
 
-    <!-- ========================================== -->
     <!-- หน้าจอโหลดสถานะการเชื่อมต่อ Firebase -->
-    <!-- ========================================== -->
     <div id="loadingOverlay" class="fixed inset-0 bg-white flex flex-col items-center justify-center z-[60]">
         <div class="w-12 h-12 border-4 border-orange-200 border-t-[#ff6b2b] rounded-full animate-spin mb-3"></div>
         <p class="text-sm text-gray-500 font-medium">กำลังเชื่อมต่อฐานข้อมูล Firebase...</p>
@@ -44,8 +42,8 @@
                 <div class="w-14 h-14 bg-orange-50 text-[#ff6b2b] rounded-2xl flex items-center justify-center text-3xl">
                     🍽️
                 </div>
-                <span class="text-[11px] font-medium px-2.5 py-1 rounded-full bg-amber-50 text-amber-700 border border-amber-200">
-                    🔥 Firebase Connected
+                <span class="text-[11px] font-medium px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">
+                    ● db-achitpol Connected
                 </span>
             </div>
 
@@ -62,9 +60,7 @@
             <!-- กล่องแสดง Error จาก Firebase -->
             <div id="authErrorBox" class="hidden mb-4 p-3 rounded-xl bg-red-50 border border-red-200 text-xs text-red-600"></div>
 
-            <!-- ========================================== -->
-            <!-- ฟอร์มเข้าสู่ระบบ (เลือกบทบาทได้) -->
-            <!-- ========================================== -->
+            <!-- ฟอร์มเข้าสู่ระบบ -->
             <form id="loginForm" class="space-y-4">
                 <div>
                     <label class="block text-sm font-medium text-gray-700 mb-1.5">เข้าสู่ระบบในฐานะ <span class="text-red-500">*</span></label>
@@ -113,9 +109,7 @@
                 </button>
             </form>
 
-            <!-- ========================================== -->
-            <!-- ฟอร์มลงทะเบียน (เลือกบทบาทได้) -->
-            <!-- ========================================== -->
+            <!-- ฟอร์มลงทะเบียน -->
             <form id="registerForm" class="hidden space-y-3.5">
                 <div>
                     <label class="block text-sm font-medium text-gray-700 mb-1.5">ลงทะเบียนในฐานะ <span class="text-red-500">*</span></label>
@@ -334,6 +328,7 @@
     <!-- ========================================== -->
     <script type="module">
         import { initializeApp } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-app.js";
+        import { getAnalytics } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-analytics.js";
         import { 
             getAuth, 
             createUserWithEmailAndPassword, 
@@ -355,20 +350,20 @@
             serverTimestamp 
         } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-firestore.js";
 
-        // =========================================================================
-        // ⚠️ วางค่า firebaseConfig จากหน้าเว็บ Firebase Console ของคุณตรงนี้ ⚠️
-        // =========================================================================
+        // ค่า Firebase Configuration ของโปรเจกต์ db-achitpol
         const firebaseConfig = {
-            apiKey: "YOUR_API_KEY",
-            authDomain: "YOUR_PROJECT_ID.firebaseapp.com",
-            projectId: "YOUR_PROJECT_ID",
-            storageBucket: "YOUR_PROJECT_ID.firebasestorage.app",
-            messagingSenderId: "YOUR_MESSAGING_SENDER_ID",
-            appId: "YOUR_APP_ID"
+            apiKey: "AIzaSyBW9BTlX99vofjYDWz5ClwLDnpkfUlWrhg",
+            authDomain: "db-achitpol.firebaseapp.com",
+            projectId: "db-achitpol",
+            storageBucket: "db-achitpol.firebasestorage.app",
+            messagingSenderId: "938327821685",
+            appId: "1:938327821685:web:672dcca9aaf988ee84d73c",
+            measurementId: "G-5Z6627C5W2"
         };
 
-        // เริ่มต้นการทำงานของ Firebase
+        // Initialize Firebase
         const app = initializeApp(firebaseConfig);
+        const analytics = getAnalytics(app);
         const auth = getAuth(app);
         const db = getFirestore(app);
 
@@ -527,6 +522,8 @@
                     errorBox.innerText = `❌ รหัสประจำตัวนี้ในฐานะ "${role}" ถูกลงทะเบียนแล้ว กรุณากดแท็บเข้าสู่ระบบ`;
                 } else if (error.code === 'auth/weak-password') {
                     errorBox.innerText = "❌ รหัสผ่านต้องมีความยาวอย่างน้อย 6 ตัวอักษร";
+                } else if (error.code === 'auth/operation-not-allowed') {
+                    errorBox.innerText = "❌ ยังไม่ได้เปิดใช้งาน Email/Password ใน Firebase Console (Authentication > Sign-in method)";
                 } else {
                     errorBox.innerText = `❌ เกิดข้อผิดพลาด: ${error.message}`;
                 }
@@ -565,7 +562,7 @@
             } catch (error) {
                 errorBox.classList.remove('hidden');
                 if (error.code === 'auth/invalid-credential' || error.code === 'auth/user-not-found' || error.code === 'auth/wrong-password') {
-                    errorBox.innerText = `❌ ไม่พบข้อมูล "${role}" รหัส ${userId} หรือรหัสผ่านไม่ถูกต้อง (ตรวจสอบว่าเลือกประเภทผู้ใช้งานถูกต้อง หรือกดลงทะเบียนใหม่)`;
+                    errorBox.innerText = `❌ ไม่พบข้อมูล "${role}" รหัส ${userId} หรือรหัสผ่านไม่ถูกต้อง (กรุณากดแท็บ "ลงทะเบียนใหม่" หากยังไม่เคยลงทะเบียน)`;
                 } else {
                     errorBox.innerText = `❌ เกิดข้อผิดพลาด: ${error.message}`;
                 }
@@ -722,7 +719,6 @@
             }
         };
 
-        // เปลี่ยนป้ายกำกับช่องกรอกรหัสในหน้า "เข้าสู่ระบบ" ตามบทบาทที่เลือก
         window.toggleLoginRoleFields = function() {
             const role = document.querySelector('input[name="loginRole"]:checked').value;
             const idLabel = document.getElementById('loginIdLabel');
@@ -740,7 +736,6 @@
             }
         };
 
-        // เปลี่ยนป้ายกำกับช่องกรอกข้อมูลในหน้า "ลงทะเบียนใหม่" ตามบทบาทที่เลือก
         window.toggleRegRoleFields = function() {
             const role = document.querySelector('input[name="regRole"]:checked').value;
             const idLabel = document.getElementById('regIdLabel');

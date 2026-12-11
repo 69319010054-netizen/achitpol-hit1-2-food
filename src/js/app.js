@@ -15,12 +15,13 @@ import {
 
 // 1. ตั้งค่า Firebase Config (นำค่าจริงจาก Firebase Console มาวางตรงนี้)
 const firebaseConfig = {
-  apiKey: "YOUR_API_KEY",
-  authDomain: "YOUR_PROJECT_ID.firebaseapp.com",
-  projectId: "YOUR_PROJECT_ID",
-  storageBucket: "YOUR_PROJECT_ID.appspot.com",
-  messagingSenderId: "YOUR_SENDER_ID",
-  appId: "YOUR_APP_ID"
+   apiKey: "AIzaSyBW9BTlX99vofjYDWz5ClwLDnpkfUlWrhg",
+  authDomain: "db-achitpol.firebaseapp.com",
+  projectId: "db-achitpol",
+  storageBucket: "db-achitpol.firebasestorage.app",
+  messagingSenderId: "938327821685",
+  appId: "1:938327821685:web:672dcca9aaf988ee84d73c",
+  measurementId: "G-5Z6627C5W2"
 };
 
 const app = initializeApp(firebaseConfig);
