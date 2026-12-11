@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>ระบบสั่งอาหารล่วงหน้าโรงอาหาร</title>
+    <title>ระบบสั่งอาหารล่วงหน้าโรงอาหาร (Firebase)</title>
     <!-- ฟอนต์ภาษาไทย Prompt -->
     <link href="https://fonts.googleapis.com/css2?family=Prompt:wght@400;500;600;700&display=swap" rel="stylesheet">
     <!-- Tailwind CSS -->
@@ -28,12 +28,25 @@
 <body class="min-h-screen pb-28">
 
     <!-- ========================================== -->
-    <!-- 1. หน้าต่างเข้าสู่ระบบ & ลงทะเบียน (เลือกบทบาท) -->
+    <!-- หน้าจอโหลดสถานะการเชื่อมต่อ Firebase -->
     <!-- ========================================== -->
-    <div id="authModal" class="fixed inset-0 bg-gray-900/50 backdrop-blur-sm flex items-center justify-center p-4 z-50 overflow-y-auto">
+    <div id="loadingOverlay" class="fixed inset-0 bg-white flex flex-col items-center justify-center z-[60]">
+        <div class="w-12 h-12 border-4 border-orange-200 border-t-[#ff6b2b] rounded-full animate-spin mb-3"></div>
+        <p class="text-sm text-gray-500 font-medium">กำลังเชื่อมต่อฐานข้อมูล Firebase...</p>
+    </div>
+
+    <!-- ========================================== -->
+    <!-- 1. หน้าต่างเข้าสู่ระบบ & ลงทะเบียน (เลือกบทบาทได้ทั้ง 2 หน้า) -->
+    <!-- ========================================== -->
+    <div id="authModal" class="hidden fixed inset-0 bg-gray-900/50 backdrop-blur-sm flex items-center justify-center p-4 z-50 overflow-y-auto">
         <div class="bg-white rounded-3xl max-w-md w-full p-7 shadow-2xl border border-gray-100 my-auto">
-            <div class="w-14 h-14 bg-orange-50 text-[#ff6b2b] rounded-2xl flex items-center justify-center text-3xl mb-4">
-                🍽️
+            <div class="flex items-center justify-between mb-4">
+                <div class="w-14 h-14 bg-orange-50 text-[#ff6b2b] rounded-2xl flex items-center justify-center text-3xl">
+                    🍽️
+                </div>
+                <span class="text-[11px] font-medium px-2.5 py-1 rounded-full bg-amber-50 text-amber-700 border border-amber-200">
+                    🔥 Firebase Connected
+                </span>
             </div>
 
             <!-- ปุ่มสลับแท็บ เข้าสู่ระบบ / ลงทะเบียน -->
@@ -46,11 +59,46 @@
                 </button>
             </div>
 
-            <!-- ฟอร์มเข้าสู่ระบบ -->
-            <form id="loginForm" onsubmit="handleLogin(event)" class="space-y-4">
+            <!-- กล่องแสดง Error จาก Firebase -->
+            <div id="authErrorBox" class="hidden mb-4 p-3 rounded-xl bg-red-50 border border-red-200 text-xs text-red-600"></div>
+
+            <!-- ========================================== -->
+            <!-- ฟอร์มเข้าสู่ระบบ (เลือกบทบาทได้) -->
+            <!-- ========================================== -->
+            <form id="loginForm" class="space-y-4">
                 <div>
-                    <label class="block text-sm font-medium text-gray-700 mb-1">เลขประจำตัวนักเรียน / รหัสผู้ใช้งาน <span class="text-red-500">*</span></label>
-                    <input type="text" id="loginUserId" required placeholder="เช่น 65001 (นักเรียน), T001 (อาจารย์), ADMIN"
+                    <label class="block text-sm font-medium text-gray-700 mb-1.5">เข้าสู่ระบบในฐานะ <span class="text-red-500">*</span></label>
+                    <div class="grid grid-cols-3 gap-2">
+                        <label class="cursor-pointer">
+                            <input type="radio" name="loginRole" value="นักเรียน" checked onchange="toggleLoginRoleFields()" class="peer sr-only">
+                            <div class="text-center py-2.5 px-2 rounded-xl border border-gray-200 text-xs font-semibold text-gray-600 peer-checked:border-[#ff6b2b] peer-checked:bg-orange-50 peer-checked:text-[#ff6b2b] transition">
+                                🎓 นักเรียน
+                            </div>
+                        </label>
+                        <label class="cursor-pointer">
+                            <input type="radio" name="loginRole" value="อาจารย์" onchange="toggleLoginRoleFields()" class="peer sr-only">
+                            <div class="text-center py-2.5 px-2 rounded-xl border border-gray-200 text-xs font-semibold text-gray-600 peer-checked:border-[#ff6b2b] peer-checked:bg-orange-50 peer-checked:text-[#ff6b2b] transition">
+                                👩‍🏫 อาจารย์
+                            </div>
+                        </label>
+                        <label class="cursor-pointer">
+                            <input type="radio" name="loginRole" value="Admin ผู้ดูแลระบบ" onchange="toggleLoginRoleFields()" class="peer sr-only">
+                            <div class="text-center py-2.5 px-2 rounded-xl border border-gray-200 text-xs font-semibold text-gray-600 peer-checked:border-[#ff6b2b] peer-checked:bg-orange-50 peer-checked:text-[#ff6b2b] transition">
+                                🛡️ Admin
+                            </div>
+                        </label>
+                    </div>
+                </div>
+
+                <div>
+                    <label id="loginIdLabel" class="block text-sm font-medium text-gray-700 mb-1">เลขประจำตัวนักเรียน <span class="text-red-500">*</span></label>
+                    <input type="text" id="loginUserId" required placeholder="เช่น 65012"
+                        class="w-full px-4 py-3 rounded-xl border border-gray-200 focus:outline-none focus:border-[#ff6b2b] focus:ring-2 focus:ring-orange-100 text-base">
+                </div>
+
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-1">รหัสผ่าน <span class="text-red-500">*</span></label>
+                    <input type="password" id="loginPassword" required placeholder="กรอกรหัสผ่าน"
                         class="w-full px-4 py-3 rounded-xl border border-gray-200 focus:outline-none focus:border-[#ff6b2b] focus:ring-2 focus:ring-orange-100 text-base">
                 </div>
 
@@ -60,34 +108,32 @@
                         class="w-full px-4 py-3 rounded-xl border border-gray-200 focus:outline-none focus:border-[#ff6b2b] focus:ring-2 focus:ring-orange-100 text-base bg-white">
                 </div>
 
-                <p id="loginError" class="hidden text-xs text-red-500 bg-red-50 p-2.5 rounded-lg">
-                    ไม่พบรหัสผู้ใช้งานนี้ในระบบ กรุณากดแท็บ "ลงทะเบียนใหม่" ก่อนใช้งาน
-                </p>
-
-                <button type="submit" class="w-full bg-[#ff6b2b] hover:bg-[#e85a1c] text-white font-semibold py-3.5 rounded-xl shadow-md shadow-orange-200 transition mt-2">
+                <button type="submit" id="loginSubmitBtn" class="w-full bg-[#ff6b2b] hover:bg-[#e85a1c] text-white font-semibold py-3.5 rounded-xl shadow-md shadow-orange-200 transition mt-2">
                     เข้าสู่ระบบ →
                 </button>
             </form>
 
-            <!-- ฟอร์มลงทะเบียน (เลือกบทบาท: นักเรียน / อาจารย์ / Admin ผู้ดูแลระบบ) -->
-            <form id="registerForm" onsubmit="handleRegister(event)" class="hidden space-y-3.5">
+            <!-- ========================================== -->
+            <!-- ฟอร์มลงทะเบียน (เลือกบทบาทได้) -->
+            <!-- ========================================== -->
+            <form id="registerForm" class="hidden space-y-3.5">
                 <div>
-                    <label class="block text-sm font-medium text-gray-700 mb-1.5">เลือกประเภทผู้ใช้งาน <span class="text-red-500">*</span></label>
+                    <label class="block text-sm font-medium text-gray-700 mb-1.5">ลงทะเบียนในฐานะ <span class="text-red-500">*</span></label>
                     <div class="grid grid-cols-3 gap-2">
                         <label class="cursor-pointer">
-                            <input type="radio" name="userRole" value="นักเรียน" checked onchange="toggleRoleFields()" class="peer sr-only">
+                            <input type="radio" name="regRole" value="นักเรียน" checked onchange="toggleRegRoleFields()" class="peer sr-only">
                             <div class="text-center py-2.5 px-2 rounded-xl border border-gray-200 text-xs font-semibold text-gray-600 peer-checked:border-[#ff6b2b] peer-checked:bg-orange-50 peer-checked:text-[#ff6b2b] transition">
                                 🎓 นักเรียน
                             </div>
                         </label>
                         <label class="cursor-pointer">
-                            <input type="radio" name="userRole" value="อาจารย์" onchange="toggleRoleFields()" class="peer sr-only">
+                            <input type="radio" name="regRole" value="อาจารย์" onchange="toggleRegRoleFields()" class="peer sr-only">
                             <div class="text-center py-2.5 px-2 rounded-xl border border-gray-200 text-xs font-semibold text-gray-600 peer-checked:border-[#ff6b2b] peer-checked:bg-orange-50 peer-checked:text-[#ff6b2b] transition">
                                 👩‍🏫 อาจารย์
                             </div>
                         </label>
                         <label class="cursor-pointer">
-                            <input type="radio" name="userRole" value="Admin ผู้ดูแลระบบ" onchange="toggleRoleFields()" class="peer sr-only">
+                            <input type="radio" name="regRole" value="Admin ผู้ดูแลระบบ" onchange="toggleRegRoleFields()" class="peer sr-only">
                             <div class="text-center py-2.5 px-2 rounded-xl border border-gray-200 text-xs font-semibold text-gray-600 peer-checked:border-[#ff6b2b] peer-checked:bg-orange-50 peer-checked:text-[#ff6b2b] transition">
                                 🛡️ Admin
                             </div>
@@ -102,12 +148,18 @@
                 </div>
 
                 <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-1">ตั้งรหัสผ่าน <span class="text-red-500">*</span></label>
+                    <input type="password" id="regPassword" required minlength="6" placeholder="ตั้งรหัสผ่านอย่างน้อย 6 ตัวอักษร"
+                        class="w-full px-4 py-2.5 rounded-xl border border-gray-200 focus:outline-none focus:border-[#ff6b2b] focus:ring-2 focus:ring-orange-100 text-base">
+                </div>
+
+                <div>
                     <label class="block text-sm font-medium text-gray-700 mb-1">ชื่อ - นามสกุล <span class="text-red-500">*</span></label>
                     <input type="text" id="regUserName" required placeholder="ระบุชื่อ - นามสกุล"
                         class="w-full px-4 py-2.5 rounded-xl border border-gray-200 focus:outline-none focus:border-[#ff6b2b] focus:ring-2 focus:ring-orange-100 text-base">
                 </div>
 
-                <div id="extraDetailField">
+                <div>
                     <label id="regExtraLabel" class="block text-sm font-medium text-gray-700 mb-1">ชั้น / ห้อง <span class="text-red-500">*</span></label>
                     <input type="text" id="regUserExtra" required placeholder="เช่น ม.3/1"
                         class="w-full px-4 py-2.5 rounded-xl border border-gray-200 focus:outline-none focus:border-[#ff6b2b] focus:ring-2 focus:ring-orange-100 text-base">
@@ -119,7 +171,7 @@
                         class="w-full px-4 py-2.5 rounded-xl border border-gray-200 focus:outline-none focus:border-[#ff6b2b] focus:ring-2 focus:ring-orange-100 text-base bg-white">
                 </div>
 
-                <button type="submit" class="w-full bg-[#ff6b2b] hover:bg-[#e85a1c] text-white font-semibold py-3.5 rounded-xl shadow-md shadow-orange-200 transition mt-2">
+                <button type="submit" id="regSubmitBtn" class="w-full bg-[#ff6b2b] hover:bg-[#e85a1c] text-white font-semibold py-3.5 rounded-xl shadow-md shadow-orange-200 transition mt-2">
                     บันทึกการลงทะเบียนและเข้าใช้งาน →
                 </button>
             </form>
@@ -152,11 +204,11 @@
             </div>
 
             <div class="flex items-center gap-2">
-                <!-- ปุ่มสำหรับ Admin ผู้ดูแลระบบ ดูรายการสั่งอาหารทั้งหมด -->
+                <!-- ปุ่มสำหรับ Admin ผู้ดูแลระบบ ดูรายการสั่งอาหารแบบ Real-time -->
                 <button id="adminPanelBtn" onclick="toggleAdminPanel()" class="hidden text-xs font-semibold bg-gray-900 text-white hover:bg-gray-800 px-3.5 py-1.5 rounded-lg transition">
                     📋 รายการออเดอร์ทั้งหมด (<span id="totalOrdersCount">0</span>)
                 </button>
-                <button onclick="logout()" class="text-xs text-gray-500 hover:text-red-500 px-3 py-1.5 rounded-lg border border-gray-200 hover:border-red-200 transition">
+                <button onclick="handleLogout()" class="text-xs text-gray-500 hover:text-red-500 px-3 py-1.5 rounded-lg border border-gray-200 hover:border-red-200 transition">
                     ออกจากระบบ
                 </button>
             </div>
@@ -253,7 +305,7 @@
                 <button onclick="clearCart()" class="px-4 py-3 rounded-xl border border-gray-200 text-gray-600 hover:bg-gray-50 text-sm font-medium">
                     ล้างตะกร้า
                 </button>
-                <button onclick="submitOrder()" class="flex-1 bg-[#ff6b2b] hover:bg-[#e85a1c] text-white font-semibold py-3 rounded-xl shadow-md transition">
+                <button onclick="submitOrder()" id="submitOrderBtn" class="flex-1 bg-[#ff6b2b] hover:bg-[#e85a1c] text-white font-semibold py-3 rounded-xl shadow-md transition">
                     ส่งออเดอร์ให้ร้านค้า
                 </button>
             </div>
@@ -267,19 +319,65 @@
         <div class="bg-white rounded-3xl max-w-2xl w-full p-6 shadow-2xl">
             <div class="flex items-center justify-between border-b border-gray-100 pb-3 mb-4">
                 <div>
-                    <h3 class="text-lg font-bold text-gray-900">🛡️ แผงควบคุมผู้ดูแลระบบ (Admin)</h3>
+                    <h3 class="text-lg font-bold text-gray-900">🛡️ แผงควบคุมผู้ดูแลระบบ (Real-time)</h3>
                     <p class="text-xs text-gray-500">ตรวจสอบออเดอร์และเวลาพักเที่ยงที่ส่งไปยังร้านค้า</p>
                 </div>
                 <button onclick="toggleAdminPanel()" class="text-gray-400 hover:text-gray-600 text-xl">✕</button>
             </div>
 
-            <div id="adminOrdersList" class="max-h-80 overflow-y-auto space-y-3 text-sm">
-                <!-- รายการออเดอร์ทั้งหมดจะแสดงตรงนี้ -->
-            </div>
+            <div id="adminOrdersList" class="max-h-80 overflow-y-auto space-y-3 text-sm"></div>
         </div>
     </div>
 
-    <script>
+    <!-- ========================================== -->
+    <!-- 7. เชื่อมต่อ Firebase Modular SDK (v11) -->
+    <!-- ========================================== -->
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-app.js";
+        import { 
+            getAuth, 
+            createUserWithEmailAndPassword, 
+            signInWithEmailAndPassword, 
+            signOut, 
+            onAuthStateChanged 
+        } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-auth.js";
+        import { 
+            getFirestore, 
+            doc, 
+            setDoc, 
+            getDoc, 
+            updateDoc,
+            collection, 
+            addDoc, 
+            onSnapshot, 
+            query, 
+            orderBy,
+            serverTimestamp 
+        } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-firestore.js";
+
+        // =========================================================================
+        // ⚠️ วางค่า firebaseConfig จากหน้าเว็บ Firebase Console ของคุณตรงนี้ ⚠️
+        // =========================================================================
+        const firebaseConfig = {
+            apiKey: "YOUR_API_KEY",
+            authDomain: "YOUR_PROJECT_ID.firebaseapp.com",
+            projectId: "YOUR_PROJECT_ID",
+            storageBucket: "YOUR_PROJECT_ID.firebasestorage.app",
+            messagingSenderId: "YOUR_MESSAGING_SENDER_ID",
+            appId: "YOUR_APP_ID"
+        };
+
+        // เริ่มต้นการทำงานของ Firebase
+        const app = initializeApp(firebaseConfig);
+        const auth = getAuth(app);
+        const db = getFirestore(app);
+
+        // แปลงรหัสประจำตัว + บทบาท เป็นอีเมลภายในเพื่อให้แต่ละบทบาทแยกบัญชีกันชัดเจน
+        const toInternalEmail = (role, userId) => {
+            const rolePrefix = role === "นักเรียน" ? "std" : (role === "อาจารย์" ? "tch" : "adm");
+            return `${rolePrefix}_${userId.trim().toLowerCase()}@school-canteen.local`;
+        };
+
         // ข้อมูลร้านค้าและเมนูอาหาร
         const shopsData = [
             {
@@ -357,57 +455,259 @@
             }
         ];
 
-        // ฐานข้อมูลผู้ใช้งานเริ่มต้น (รองรับ นักเรียน, อาจารย์, Admin ผู้ดูแลระบบ)
-        let registeredUsers = JSON.parse(localStorage.getItem('schoolCanteenUsersV2')) || {
-            "65001": { role: "นักเรียน", name: "ด.ช. ทดสอบ ระบบ", extra: "ม.3/1", lunchTime: "12:00" },
-            "T001": { role: "อาจารย์", name: "อ.สมชาย ใจดี", extra: "หมวดวิทยาศาสตร์", lunchTime: "12:00" },
-            "ADMIN": { role: "Admin ผู้ดูแลระบบ", name: "ผู้ดูแลระบบโรงอาหาร", extra: "ฝ่ายบริหาร", lunchTime: "12:00" }
-        };
-
-        let allOrders = JSON.parse(localStorage.getItem('schoolCanteenOrders')) || [];
-
-        let currentUser = {
-            userId: "",
-            role: "นักเรียน",
-            name: "",
-            extra: "",
-            lunchTime: "12:00"
-        };
+        let currentUser = null;
         let cart = [];
+        let unsubscribeOrders = null;
 
-        // ปรับช่องกรอกข้อมูลตามบทบาทที่เลือกในหน้าลงทะเบียน
-        function toggleRoleFields() {
-            const role = document.querySelector('input[name="userRole"]:checked').value;
-            const idLabel = document.getElementById('regIdLabel');
-            const idInput = document.getElementById('regUserId');
-            const extraLabel = document.getElementById('regExtraLabel');
-            const extraInput = document.getElementById('regUserExtra');
+        // ตรวจสอบสถานะการ Login ค้างไว้ของ Firebase อัตโนมัติ
+        onAuthStateChanged(auth, async (user) => {
+            const loadingOverlay = document.getElementById('loadingOverlay');
+            const authModal = document.getElementById('authModal');
 
-            if (role === "นักเรียน") {
-                idLabel.innerHTML = 'เลขประจำตัวนักเรียน <span class="text-red-500">*</span>';
-                idInput.placeholder = 'เช่น 65012';
-                extraLabel.innerHTML = 'ชั้น / ห้อง <span class="text-red-500">*</span>';
-                extraInput.placeholder = 'เช่น ม.3/1';
-            } else if (role === "อาจารย์") {
-                idLabel.innerHTML = 'รหัสประจำตัวอาจารย์ <span class="text-red-500">*</span>';
-                idInput.placeholder = 'เช่น T002';
-                extraLabel.innerHTML = 'กลุ่มสาระ / แผนก <span class="text-red-500">*</span>';
-                extraInput.placeholder = 'เช่น หมวดคณิตศาสตร์';
+            if (user) {
+                try {
+                    const userDoc = await getDoc(doc(db, "users", user.uid));
+                    if (userDoc.exists()) {
+                        const data = userDoc.data();
+                        currentUser = { uid: user.uid, ...data };
+                        setupUserUI(currentUser);
+                        authModal.classList.add('hidden');
+                    } else {
+                        authModal.classList.remove('hidden');
+                    }
+                } catch (err) {
+                    console.error("Error fetching user profile:", err);
+                    authModal.classList.remove('hidden');
+                }
             } else {
-                idLabel.innerHTML = 'รหัสผู้ดูแลระบบ (Admin ID) <span class="text-red-500">*</span>';
-                idInput.placeholder = 'เช่น ADMIN01';
-                extraLabel.innerHTML = 'ตำแหน่ง / ฝ่าย <span class="text-red-500">*</span>';
-                extraInput.placeholder = 'เช่น ผู้ดูแลระบบโรงอาหาร';
+                currentUser = null;
+                if (unsubscribeOrders) unsubscribeOrders();
+                authModal.classList.remove('hidden');
+            }
+            loadingOverlay.classList.add('hidden');
+        });
+
+        // ฟังก์ชันลงทะเบียนผู้ใช้ใหม่ลง Firebase Auth + Firestore
+        document.getElementById('registerForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const btn = document.getElementById('regSubmitBtn');
+            const errorBox = document.getElementById('authErrorBox');
+            errorBox.classList.add('hidden');
+
+            const role = document.querySelector('input[name="regRole"]:checked').value;
+            const userId = document.getElementById('regUserId').value.trim().toUpperCase();
+            const password = document.getElementById('regPassword').value;
+            const name = document.getElementById('regUserName').value.trim();
+            const extra = document.getElementById('regUserExtra').value.trim();
+            const lunchTime = document.getElementById('regLunchTime').value;
+
+            btn.disabled = true;
+            btn.innerText = "กำลังบันทึกข้อมูลลง Firebase...";
+
+            try {
+                const userCredential = await createUserWithEmailAndPassword(auth, toInternalEmail(role, userId), password);
+                const uid = userCredential.user.uid;
+
+                const userData = {
+                    userId,
+                    role,
+                    name,
+                    extra,
+                    lunchTime,
+                    createdAt: serverTimestamp()
+                };
+                await setDoc(doc(db, "users", uid), userData);
+
+                currentUser = { uid, ...userData };
+                setupUserUI(currentUser);
+                document.getElementById('authModal').classList.add('hidden');
+            } catch (error) {
+                errorBox.classList.remove('hidden');
+                if (error.code === 'auth/email-already-in-use') {
+                    errorBox.innerText = `❌ รหัสประจำตัวนี้ในฐานะ "${role}" ถูกลงทะเบียนแล้ว กรุณากดแท็บเข้าสู่ระบบ`;
+                } else if (error.code === 'auth/weak-password') {
+                    errorBox.innerText = "❌ รหัสผ่านต้องมีความยาวอย่างน้อย 6 ตัวอักษร";
+                } else {
+                    errorBox.innerText = `❌ เกิดข้อผิดพลาด: ${error.message}`;
+                }
+            } finally {
+                btn.disabled = false;
+                btn.innerText = "บันทึกการลงทะเบียนและเข้าใช้งาน →";
+            }
+        });
+
+        // ฟังก์ชันเข้าสู่ระบบผ่าน Firebase Auth
+        document.getElementById('loginForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const btn = document.getElementById('loginSubmitBtn');
+            const errorBox = document.getElementById('authErrorBox');
+            errorBox.classList.add('hidden');
+
+            const role = document.querySelector('input[name="loginRole"]:checked').value;
+            const userId = document.getElementById('loginUserId').value.trim().toUpperCase();
+            const password = document.getElementById('loginPassword').value;
+            const lunchTime = document.getElementById('loginLunchTime').value;
+
+            btn.disabled = true;
+            btn.innerText = "กำลังตรวจสอบข้อมูล...";
+
+            try {
+                const userCredential = await signInWithEmailAndPassword(auth, toInternalEmail(role, userId), password);
+                const uid = userCredential.user.uid;
+
+                const userRef = doc(db, "users", uid);
+                await updateDoc(userRef, { lunchTime });
+
+                const userDoc = await getDoc(userRef);
+                currentUser = { uid, ...userDoc.data(), lunchTime };
+                setupUserUI(currentUser);
+                document.getElementById('authModal').classList.add('hidden');
+            } catch (error) {
+                errorBox.classList.remove('hidden');
+                if (error.code === 'auth/invalid-credential' || error.code === 'auth/user-not-found' || error.code === 'auth/wrong-password') {
+                    errorBox.innerText = `❌ ไม่พบข้อมูล "${role}" รหัส ${userId} หรือรหัสผ่านไม่ถูกต้อง (ตรวจสอบว่าเลือกประเภทผู้ใช้งานถูกต้อง หรือกดลงทะเบียนใหม่)`;
+                } else {
+                    errorBox.innerText = `❌ เกิดข้อผิดพลาด: ${error.message}`;
+                }
+            } finally {
+                btn.disabled = false;
+                btn.innerText = "เข้าสู่ระบบ →";
+            }
+        });
+
+        // ตั้งค่า UI ตามข้อมูลผู้ใช้งาน
+        function setupUserUI(user) {
+            document.getElementById('displayUserId').innerText = user.userId;
+            document.getElementById('displayUserInfo').innerText = `(${user.name} • ${user.extra})`;
+            document.getElementById('displayRoleBadge').innerText = user.role;
+            document.getElementById('headerLunchTime').value = user.lunchTime;
+            document.getElementById('cartLunchBadge').innerText = user.lunchTime;
+
+            const avatar = document.getElementById('roleAvatar');
+            const adminBtn = document.getElementById('adminPanelBtn');
+
+            if (user.role === "นักเรียน") {
+                avatar.innerText = "🎓";
+                adminBtn.classList.add('hidden');
+            } else if (user.role === "อาจารย์") {
+                avatar.innerText = "👩‍🏫";
+                adminBtn.classList.add('hidden');
+            } else {
+                avatar.innerText = "🛡️";
+                adminBtn.classList.remove('hidden');
+                listenRealtimeOrders();
             }
         }
 
-        // สลับแท็บระหว่าง เข้าสู่ระบบ / ลงทะเบียนใหม่
-        function switchAuthTab(tab) {
+        // ซิงค์เวลาพักเที่ยงลง Firestore เมื่อเปลี่ยนเวลาบนแถบด้านบน
+        window.syncLunchTime = async function(newTime) {
+            if (!currentUser) return;
+            currentUser.lunchTime = newTime;
+            document.getElementById('cartLunchBadge').innerText = newTime;
+            try {
+                await updateDoc(doc(db, "users", currentUser.uid), { lunchTime: newTime });
+            } catch (err) {
+                console.error("Failed to update lunch time:", err);
+            }
+        };
+
+        // ออกจากระบบ Firebase
+        window.handleLogout = async function() {
+            await signOut(auth);
+            cart = [];
+            updateCartUI();
+        };
+
+        // ส่งออเดอร์บันทึกลงคอลเลกชัน "orders" ใน Firestore
+        window.submitOrder = async function() {
+            if (!currentUser || cart.length === 0) return;
+
+            const btn = document.getElementById('submitOrderBtn');
+            const note = document.getElementById('orderNote').value.trim();
+            const total = cart.reduce((sum, item) => sum + item.price, 0);
+
+            btn.disabled = true;
+            btn.innerText = "กำลังส่งออเดอร์...";
+
+            try {
+                await addDoc(collection(db, "orders"), {
+                    uid: currentUser.uid,
+                    userId: currentUser.userId,
+                    role: currentUser.role,
+                    name: currentUser.name,
+                    extra: currentUser.extra,
+                    lunchTime: currentUser.lunchTime,
+                    items: [...cart],
+                    total: total,
+                    note: note,
+                    status: "รอดำเนินการ",
+                    createdAt: serverTimestamp()
+                });
+
+                alert(
+                    `✅ ส่งออเดอร์ไปยังร้านค้าเรียบร้อยแล้ว!\n\n` +
+                    `👤 ผู้สั่ง (${currentUser.role}): ${currentUser.userId} - ${currentUser.name}\n` +
+                    `🕒 เวลาพักเที่ยง: ${currentUser.lunchTime} น.\n` +
+                    `🍱 จำนวน: ${cart.length} รายการ (รวม ${total} บาท)`
+                );
+
+                clearCart();
+                document.getElementById('orderNote').value = '';
+                showShops();
+            } catch (error) {
+                alert("❌ ไม่สามารถส่งออเดอร์ได้: " + error.message);
+            } finally {
+                btn.disabled = false;
+                btn.innerText = "ส่งออเดอร์ให้ร้านค้า";
+            }
+        };
+
+        // ดึงข้อมูลออเดอร์ทั้งหมดแบบ Real-time จาก Firestore สำหรับ Admin
+        function listenRealtimeOrders() {
+            const q = query(collection(db, "orders"), orderBy("createdAt", "desc"));
+            unsubscribeOrders = onSnapshot(q, (snapshot) => {
+                document.getElementById('totalOrdersCount').innerText = snapshot.size;
+                const listEl = document.getElementById('adminOrdersList');
+
+                if (snapshot.empty) {
+                    listEl.innerHTML = `<p class="text-center text-gray-400 py-8">ยังไม่มีรายการสั่งอาหารในระบบ</p>`;
+                    return;
+                }
+
+                listEl.innerHTML = snapshot.docs.map(docSnap => {
+                    const ord = docSnap.data();
+                    return `
+                        <div class="border border-gray-200 rounded-2xl p-4 bg-gray-50/50">
+                            <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+                                <div>
+                                    <span class="text-xs px-2 py-0.5 rounded bg-orange-100 text-[#ff6b2b] font-semibold">${ord.role}</span>
+                                    <span class="ml-1 font-bold text-gray-900">${ord.userId}</span>
+                                    <span class="text-xs text-gray-600">(${ord.name})</span>
+                                </div>
+                                <span class="text-xs font-bold bg-gray-900 text-white px-2.5 py-1 rounded-lg">🕒 เวลาพักเที่ยง ${ord.lunchTime} น.</span>
+                            </div>
+                            <ul class="text-xs text-gray-600 space-y-1 mb-2 pl-2 border-l-2 border-orange-300">
+                                ${ord.items.map(i => `<li>• ${i.menuName} (${i.shopName}) - ${i.price} ฿</li>`).join('')}
+                            </ul>
+                            <div class="flex items-center justify-between text-xs pt-2 border-t border-gray-200/70">
+                                <span class="text-gray-500">${ord.note ? 'หมายเหตุ: ' + ord.note : 'ไม่มีหมายเหตุ'}</span>
+                                <span class="font-bold text-sm text-[#ff6b2b]">รวม ${ord.total} ฿</span>
+                            </div>
+                        </div>
+                    `;
+                }).join('');
+            });
+        }
+
+        // ==========================================
+        // ฟังก์ชันจัดการหน้าจอ UI
+        // ==========================================
+        window.switchAuthTab = function(tab) {
             const loginForm = document.getElementById('loginForm');
             const registerForm = document.getElementById('registerForm');
             const tabLogin = document.getElementById('tabLogin');
             const tabRegister = document.getElementById('tabRegister');
-            document.getElementById('loginError').classList.add('hidden');
+            document.getElementById('authErrorBox').classList.add('hidden');
 
             if (tab === 'login') {
                 loginForm.classList.remove('hidden');
@@ -420,82 +720,52 @@
                 tabRegister.className = "py-2 rounded-lg text-sm font-semibold bg-white text-gray-900 shadow-sm transition";
                 tabLogin.className = "py-2 rounded-lg text-sm font-medium text-gray-500 hover:text-gray-800 transition";
             }
-        }
+        };
 
-        // บันทึกการลงทะเบียนใหม่
-        function handleRegister(event) {
-            event.preventDefault();
-            const role = document.querySelector('input[name="userRole"]:checked').value;
-            const id = document.getElementById('regUserId').value.trim().toUpperCase();
-            const name = document.getElementById('regUserName').value.trim();
-            const extra = document.getElementById('regUserExtra').value.trim();
-            const lunchTime = document.getElementById('regLunchTime').value;
-
-            registeredUsers[id] = { role, name, extra, lunchTime };
-            localStorage.setItem('schoolCanteenUsersV2', JSON.stringify(registeredUsers));
-
-            enterApp(id, role, name, extra, lunchTime);
-        }
-
-        // เข้าสู่ระบบ
-        function handleLogin(event) {
-            event.preventDefault();
-            const id = document.getElementById('loginUserId').value.trim().toUpperCase();
-            const lunchTime = document.getElementById('loginLunchTime').value;
-
-            if (!registeredUsers[id]) {
-                document.getElementById('loginError').classList.remove('hidden');
-                document.getElementById('regUserId').value = id;
-                document.getElementById('regLunchTime').value = lunchTime;
-                return;
-            }
-
-            const user = registeredUsers[id];
-            enterApp(id, user.role, user.name, user.extra, lunchTime);
-        }
-
-        // เข้าสู่หน้าหลักของแอป
-        function enterApp(id, role, name, extra, lunchTime) {
-            currentUser = { userId: id, role, name, extra, lunchTime };
-
-            document.getElementById('displayUserId').innerText = id;
-            document.getElementById('displayUserInfo').innerText = `(${name} • ${extra})`;
-            document.getElementById('displayRoleBadge').innerText = role;
-            document.getElementById('headerLunchTime').value = lunchTime;
-            document.getElementById('cartLunchBadge').innerText = lunchTime;
-
-            // ตั้งค่าไอคอนและปุ่มเฉพาะบทบาท
-            const avatar = document.getElementById('roleAvatar');
-            const adminBtn = document.getElementById('adminPanelBtn');
+        // เปลี่ยนป้ายกำกับช่องกรอกรหัสในหน้า "เข้าสู่ระบบ" ตามบทบาทที่เลือก
+        window.toggleLoginRoleFields = function() {
+            const role = document.querySelector('input[name="loginRole"]:checked').value;
+            const idLabel = document.getElementById('loginIdLabel');
+            const idInput = document.getElementById('loginUserId');
 
             if (role === "นักเรียน") {
-                avatar.innerText = "🎓";
-                adminBtn.classList.add('hidden');
+                idLabel.innerHTML = 'เลขประจำตัวนักเรียน <span class="text-red-500">*</span>';
+                idInput.placeholder = 'เช่น 65012';
             } else if (role === "อาจารย์") {
-                avatar.innerText = "👩‍🏫";
-                adminBtn.classList.add('hidden');
+                idLabel.innerHTML = 'รหัสประจำตัวอาจารย์ <span class="text-red-500">*</span>';
+                idInput.placeholder = 'เช่น T001';
             } else {
-                avatar.innerText = "🛡️";
-                adminBtn.classList.remove('hidden');
-                document.getElementById('totalOrdersCount').innerText = allOrders.length;
+                idLabel.innerHTML = 'รหัสผู้ดูแลระบบ (Admin ID) <span class="text-red-500">*</span>';
+                idInput.placeholder = 'เช่น ADMIN01';
             }
+        };
 
-            document.getElementById('authModal').classList.add('hidden');
-        }
+        // เปลี่ยนป้ายกำกับช่องกรอกข้อมูลในหน้า "ลงทะเบียนใหม่" ตามบทบาทที่เลือก
+        window.toggleRegRoleFields = function() {
+            const role = document.querySelector('input[name="regRole"]:checked').value;
+            const idLabel = document.getElementById('regIdLabel');
+            const idInput = document.getElementById('regUserId');
+            const extraLabel = document.getElementById('regExtraLabel');
+            const extraInput = document.getElementById('regUserExtra');
 
-        // ซิงค์เวลาพักเที่ยงเมื่อเปลี่ยนจากแถบด้านบน
-        function syncLunchTime(newTime) {
-            currentUser.lunchTime = newTime;
-            document.getElementById('cartLunchBadge').innerText = newTime;
-        }
+            if (role === "นักเรียน") {
+                idLabel.innerHTML = 'เลขประจำตัวนักเรียน <span class="text-red-500">*</span>';
+                idInput.placeholder = 'เช่น 65012';
+                extraLabel.innerHTML = 'ชั้น / ห้อง <span class="text-red-500">*</span>';
+                extraInput.placeholder = 'เช่น ม.3/1';
+            } else if (role === "อาจารย์") {
+                idLabel.innerHTML = 'รหัสประจำตัวอาจารย์ <span class="text-red-500">*</span>';
+                idInput.placeholder = 'เช่น T001';
+                extraLabel.innerHTML = 'กลุ่มสาระ / แผนก <span class="text-red-500">*</span>';
+                extraInput.placeholder = 'เช่น หมวดคณิตศาสตร์';
+            } else {
+                idLabel.innerHTML = 'รหัสผู้ดูแลระบบ (Admin ID) <span class="text-red-500">*</span>';
+                idInput.placeholder = 'เช่น ADMIN01';
+                extraLabel.innerHTML = 'ตำแหน่ง / ฝ่าย <span class="text-red-500">*</span>';
+                extraInput.placeholder = 'เช่น ผู้ดูแลระบบโรงอาหาร';
+            }
+        };
 
-        // ออกจากระบบ
-        function logout() {
-            document.getElementById('loginError').classList.add('hidden');
-            document.getElementById('authModal').classList.remove('hidden');
-        }
-
-        // แสดงการ์ดร้านค้าทั้งหมด
         function renderShops() {
             const shopGrid = document.getElementById('shopGrid');
             shopGrid.innerHTML = shopsData.map(shop => `
@@ -515,8 +785,7 @@
             `).join('');
         }
 
-        // เปิดดูเมนูอาหารภายในร้านค้า
-        function openShop(shopId) {
+        window.openShop = function(shopId) {
             const shop = shopsData.find(s => s.id === shopId);
             if (!shop) return;
 
@@ -545,21 +814,19 @@
                     </div>
                 </div>
             `).join('');
-        }
+        };
 
-        // ย้อนกลับไปหน้ารวมร้านค้า
-        function showShops() {
+        window.showShops = function() {
             document.getElementById('menuSection').classList.add('hidden');
             document.getElementById('backBtn').classList.add('hidden');
             document.getElementById('shopGrid').classList.remove('hidden');
             document.getElementById('pageTitle').innerText = '1. เลือกร้านค้าล่วงหน้า';
-        }
+        };
 
-        // เพิ่มอาหารลงตะกร้า
-        function addToCart(shopName, menuName, price) {
+        window.addToCart = function(shopName, menuName, price) {
             cart.push({ shopName, menuName, price });
             updateCartUI();
-        }
+        };
 
         function updateCartUI() {
             const total = cart.reduce((sum, item) => sum + item.price, 0);
@@ -573,8 +840,7 @@
             }
         }
 
-        // เปิดหน้าต่างสรุปออเดอร์ก่อนส่งให้ร้านค้า
-        function openOrderSummary() {
+        window.openOrderSummary = function() {
             document.getElementById('summaryRole').innerText = currentUser.role;
             document.getElementById('summaryUserId').innerText = `${currentUser.userId} (${currentUser.name} • ${currentUser.extra})`;
             document.getElementById('summaryLunchTime').innerText = currentUser.lunchTime;
@@ -596,13 +862,13 @@
             const total = cart.reduce((sum, item) => sum + item.price, 0);
             document.getElementById('summaryTotalPrice').innerText = total;
             document.getElementById('summaryModal').classList.remove('hidden');
-        }
+        };
 
-        function closeOrderSummary() {
+        window.closeOrderSummary = function() {
             document.getElementById('summaryModal').classList.add('hidden');
-        }
+        };
 
-        function removeItem(index) {
+        window.removeItem = function(index) {
             cart.splice(index, 1);
             updateCartUI();
             if (cart.length === 0) {
@@ -610,82 +876,18 @@
             } else {
                 openOrderSummary();
             }
-        }
+        };
 
-        function clearCart() {
+        window.clearCart = function() {
             cart = [];
             updateCartUI();
             closeOrderSummary();
-        }
+        };
 
-        // ยืนยันส่งออเดอร์ให้ร้านค้าและบันทึกเข้าระบบ Admin
-        function submitOrder() {
-            const note = document.getElementById('orderNote').value.trim();
-            const total = cart.reduce((sum, item) => sum + item.price, 0);
+        window.toggleAdminPanel = function() {
+            document.getElementById('adminModal').classList.toggle('hidden');
+        };
 
-            const newOrder = {
-                orderId: "ORD-" + Math.floor(1000 + Math.random() * 9000),
-                userId: currentUser.userId,
-                role: currentUser.role,
-                name: currentUser.name,
-                lunchTime: currentUser.lunchTime,
-                items: [...cart],
-                total: total,
-                note: note
-            };
-
-            allOrders.unshift(newOrder);
-            localStorage.setItem('schoolCanteenOrders', JSON.stringify(allOrders));
-            document.getElementById('totalOrdersCount').innerText = allOrders.length;
-
-            alert(
-                `✅ ส่งออเดอร์ให้ร้านค้าเรียบร้อยแล้ว!\n\n` +
-                `👤 ผู้สั่ง (${currentUser.role}): ${currentUser.userId} - ${currentUser.name}\n` +
-                `🕒 เวลาพักเที่ยง: ${currentUser.lunchTime} น.\n` +
-                `🍱 จำนวน: ${cart.length} รายการ (รวม ${total} บาท)\n` +
-                (note ? `📝 หมายเหตุ: ${note}` : ``)
-            );
-
-            clearCart();
-            document.getElementById('orderNote').value = '';
-            showShops();
-        }
-
-        // เปิด-ปิดหน้าต่างรายการออเดอร์สำหรับ Admin
-        function toggleAdminPanel() {
-            const modal = document.getElementById('adminModal');
-            modal.classList.toggle('hidden');
-
-            if (!modal.classList.contains('hidden')) {
-                const listEl = document.getElementById('adminOrdersList');
-                if (allOrders.length === 0) {
-                    listEl.innerHTML = `<p class="text-center text-gray-400 py-8">ยังไม่มีรายการสั่งอาหารในระบบ</p>`;
-                    return;
-                }
-
-                listEl.innerHTML = allOrders.map(ord => `
-                    <div class="border border-gray-200 rounded-2xl p-4 bg-gray-50/50">
-                        <div class="flex items-center justify-between mb-2">
-                            <div>
-                                <span class="font-bold text-gray-900">${ord.orderId}</span>
-                                <span class="ml-2 text-xs px-2 py-0.5 rounded bg-orange-100 text-[#ff6b2b] font-semibold">${ord.role}</span>
-                                <span class="ml-1 text-xs text-gray-600">${ord.userId} (${ord.name})</span>
-                            </div>
-                            <span class="text-xs font-bold bg-gray-900 text-white px-2.5 py-1 rounded-lg">🕒 รับอาหาร ${ord.lunchTime} น.</span>
-                        </div>
-                        <ul class="text-xs text-gray-600 space-y-1 mb-2 pl-2 border-l-2 border-orange-300">
-                            ${ord.items.map(i => `<li>• ${i.menuName} (${i.shopName}) - ${i.price} ฿</li>`).join('')}
-                        </ul>
-                        <div class="flex items-center justify-between text-xs pt-2 border-t border-gray-200/70">
-                            <span class="text-gray-500">${ord.note ? 'หมายเหตุ: ' + ord.note : 'ไม่มีหมายเหตุ'}</span>
-                            <span class="font-bold text-sm text-[#ff6b2b]">รวม ${ord.total} ฿</span>
-                        </div>
-                    </div>
-                `).join('');
-            }
-        }
-
-        // เริ่มต้นโหลดหน้าร้านค้า
         renderShops();
     </script>
 </body>
