@@ -1,88 +1,543 @@
 <!DOCTYPE html>
 <html lang="th">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Smart Canteen - ระบบสั่งอาหารล่วงหน้าและจองคิวโรงอาหาร</title>
-  <link rel="manifest" href="manifest.json" />
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link href="https://fonts.googleapis.com/css2?family=Prompt:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="src/css/style.css" />
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ระบบสั่งอาหารล่วงหน้าสำหรับนักเรียน</title>
+    <!-- ฟอนต์ภาษาไทย Prompt -->
+    <link href="https://fonts.googleapis.com/css2?family=Prompt:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        body {
+            font-family: 'Prompt', sans-serif;
+            background-color: #fafafa;
+            color: #111827;
+        }
+        .card-shadow {
+            box-shadow: 0 2px 10px rgba(0, 0, 0, 0.03);
+            transition: all 0.2s ease;
+        }
+        .card-shadow:hover {
+            border-color: #ff6b2b;
+            transform: translateY(-2px);
+            box-shadow: 0 6px 16px rgba(255, 107, 43, 0.1);
+        }
+    </style>
 </head>
-<body>
-  <nav class="navbar">
-    <div class="container nav-content">
-      <a href="index.html" class="brand">🍱 SmartCanteen</a>
-      <div class="nav-links">
-        <a href="index.html" class="active">สั่งอาหาร / จองคิว</a>
-        <a href="pages/queue-board.html">กระดานเรียกคิว</a>
-        <a href="pages/kitchen.html">สำหรับร้านค้า</a>
-      </div>
+<body class="min-h-screen pb-28">
+
+    <!-- ========================================== -->
+    <!-- 1. หน้าต่างเข้าสู่ระบบ & ลงทะเบียนนักเรียน -->
+    <!-- ========================================== -->
+    <div id="authModal" class="fixed inset-0 bg-gray-900/50 backdrop-blur-sm flex items-center justify-center p-4 z-50">
+        <div class="bg-white rounded-3xl max-w-md w-full p-7 shadow-2xl border border-gray-100">
+            <div class="w-14 h-14 bg-orange-50 text-[#ff6b2b] rounded-2xl flex items-center justify-center text-3xl mb-4">
+                🎓
+            </div>
+
+            <!-- ปุ่มสลับแท็บ เข้าสู่ระบบ / ลงทะเบียน -->
+            <div class="grid grid-cols-2 gap-1 bg-gray-100 p-1 rounded-xl mb-5">
+                <button type="button" id="tabLogin" onclick="switchAuthTab('login')" class="py-2 rounded-lg text-sm font-semibold bg-white text-gray-900 shadow-sm transition">
+                    เข้าสู่ระบบ
+                </button>
+                <button type="button" id="tabRegister" onclick="switchAuthTab('register')" class="py-2 rounded-lg text-sm font-medium text-gray-500 hover:text-gray-800 transition">
+                    ลงทะเบียนใหม่
+                </button>
+            </div>
+
+            <!-- ฟอร์มเข้าสู่ระบบ (ใช้เฉพาะเลขประจำตัว + เวลาพักเที่ยง) -->
+            <form id="loginForm" onsubmit="handleLogin(event)" class="space-y-4">
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-1">เลขประจำตัวนักเรียน <span class="text-red-500">*</span></label>
+                    <input type="text" id="loginStudentId" required placeholder="กรอกเลขประจำตัวนักเรียน เช่น 65012" pattern="[0-9]+" title="กรุณากรอกตัวเลขเท่านั้น"
+                        class="w-full px-4 py-3 rounded-xl border border-gray-200 focus:outline-none focus:border-[#ff6b2b] focus:ring-2 focus:ring-orange-100 text-base">
+                </div>
+
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-1">เวลาพักเที่ยง (แจ้งให้ร้านค้ารู้) <span class="text-red-500">*</span></label>
+                    <input type="time" id="loginLunchTime" value="12:00" required
+                        class="w-full px-4 py-3 rounded-xl border border-gray-200 focus:outline-none focus:border-[#ff6b2b] focus:ring-2 focus:ring-orange-100 text-base bg-white">
+                </div>
+
+                <p id="loginError" class="hidden text-xs text-red-500 bg-red-50 p-2.5 rounded-lg">
+                    ไม่พบเลขประจำตัวนี้ในระบบ กรุณากดแท็บ "ลงทะเบียนใหม่" ก่อนใช้งาน
+                </p>
+
+                <button type="submit" class="w-full bg-[#ff6b2b] hover:bg-[#e85a1c] text-white font-semibold py-3.5 rounded-xl shadow-md shadow-orange-200 transition mt-2">
+                    เข้าสู่ระบบ →
+                </button>
+            </form>
+
+            <!-- ฟอร์มลงทะเบียนนักเรียนใหม่ -->
+            <form id="registerForm" onsubmit="handleRegister(event)" class="hidden space-y-4">
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-1">เลขประจำตัวนักเรียน <span class="text-red-500">*</span></label>
+                    <input type="text" id="regStudentId" required placeholder="เช่น 65012" pattern="[0-9]+" title="กรุณากรอกตัวเลขเท่านั้น"
+                        class="w-full px-4 py-3 rounded-xl border border-gray-200 focus:outline-none focus:border-[#ff6b2b] focus:ring-2 focus:ring-orange-100 text-base">
+                </div>
+
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-1">ชื่อ - นามสกุล <span class="text-red-500">*</span></label>
+                    <input type="text" id="regStudentName" required placeholder="เช่น ด.ช. รักเรียน ขยันยิ่ง"
+                        class="w-full px-4 py-3 rounded-xl border border-gray-200 focus:outline-none focus:border-[#ff6b2b] focus:ring-2 focus:ring-orange-100 text-base">
+                </div>
+
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-1">ชั้น / ห้อง <span class="text-red-500">*</span></label>
+                    <input type="text" id="regStudentClass" required placeholder="เช่น ม.3/1"
+                        class="w-full px-4 py-3 rounded-xl border border-gray-200 focus:outline-none focus:border-[#ff6b2b] focus:ring-2 focus:ring-orange-100 text-base">
+                </div>
+
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-1">เวลาพักเที่ยงปกติ <span class="text-red-500">*</span></label>
+                    <input type="time" id="regLunchTime" value="12:00" required
+                        class="w-full px-4 py-3 rounded-xl border border-gray-200 focus:outline-none focus:border-[#ff6b2b] focus:ring-2 focus:ring-orange-100 text-base bg-white">
+                </div>
+
+                <button type="submit" class="w-full bg-[#ff6b2b] hover:bg-[#e85a1c] text-white font-semibold py-3.5 rounded-xl shadow-md shadow-orange-200 transition mt-2">
+                    บันทึกการลงทะเบียนและเข้าใช้งาน →
+                </button>
+            </form>
+        </div>
     </div>
-  </nav>
 
-  <main class="container main-grid">
-    <!-- ส่วนเลือกเมนูอาหาร -->
-    <section class="card">
-      <div class="card-header">
-        <h2>1. เลือกเมนูอาหารล่วงหน้า</h2>
-        <span class="badge">เปิดรับออเดอร์</span>
-      </div>
-      <div id="menu-list" class="menu-grid">
-        <!-- รายการอาหารจะถูกสร้างผ่าน JS -->
-      </div>
-    </section>
+    <!-- ========================================== -->
+    <!-- 2. แถบข้อมูลนักเรียน & เวลาพักเที่ยงด้านบน -->
+    <!-- ========================================== -->
+    <header class="bg-white border-b border-gray-200/80 sticky top-0 z-30">
+        <div class="max-w-4xl mx-auto px-6 py-3.5 flex flex-wrap items-center justify-between gap-3">
+            <div class="flex items-center gap-3">
+                <div class="w-10 h-10 rounded-full bg-orange-100 text-[#ff6b2b] font-bold flex items-center justify-center text-sm">
+                    ID
+                </div>
+                <div>
+                    <div class="flex items-center gap-2">
+                        <span class="text-sm font-bold text-gray-900">รหัส: <span id="displayStudentId" class="text-[#ff6b2b]">-</span></span>
+                        <span id="displayStudentInfo" class="text-xs text-gray-500"></span>
+                    </div>
+                    <!-- ปุ่มปรับเวลาพักเที่ยงให้ร้านค้ารู้ได้ตลอดเวลา -->
+                    <div class="flex items-center gap-1.5 mt-0.5">
+                        <span class="text-xs text-gray-500">🕒 เวลาพักเที่ยง:</span>
+                        <input type="time" id="headerLunchTime" onchange="syncLunchTime(this.value)"
+                            class="text-xs font-semibold text-orange-700 bg-orange-50 px-2 py-0.5 rounded-md border border-orange-200 focus:outline-none cursor-pointer">
+                        <span class="text-xs text-gray-500">น.</span>
+                    </div>
+                </div>
+            </div>
 
-    <!-- ส่วนลงทะเบียนข้อมูลผู้สั่งและสรุปคิว -->
-    <aside class="card sticky-card">
-      <h2>2. ลงทะเบียนข้อมูลและยืนยันคิว</h2>
-      <form id="order-form">
-        <div class="form-group">
-          <label for="customerName">ชื่อ - นามสกุล *</label>
-          <input type="text" id="customerName" placeholder="เช่น สมชาย ใจดี" required />
+            <button onclick="logout()" class="text-xs text-gray-500 hover:text-red-500 px-3 py-1.5 rounded-lg border border-gray-200 hover:border-red-200 transition">
+                ออกจากระบบ
+            </button>
+        </div>
+    </header>
+
+    <!-- ========================================== -->
+    <!-- 3. เนื้อหาหลัก (หน้าร้านค้า และ หน้าเมนูอาหาร) -->
+    <!-- ========================================== -->
+    <main class="p-6 md:p-8 max-w-4xl mx-auto">
+        <div class="flex items-center justify-between mb-6">
+            <div class="flex items-center gap-3">
+                <button id="backBtn" onclick="showShops()" class="hidden px-3.5 py-1.5 rounded-xl bg-white border border-gray-200 hover:bg-gray-50 text-gray-700 text-sm font-medium transition shadow-sm">
+                    ← กลับหน้าร้านค้า
+                </button>
+                <h1 id="pageTitle" class="text-xl md:text-2xl font-bold text-gray-900">
+                    1. เลือกร้านค้าล่วงหน้า
+                </h1>
+            </div>
+            <span class="px-3.5 py-1 rounded-full bg-emerald-50 text-emerald-600 border border-emerald-200/60 text-xs md:text-sm font-medium">
+                เปิดรับออเดอร์
+            </span>
         </div>
 
-        <div class="form-group">
-          <label for="userId">รหัสนักศึกษา / รหัสพนักงาน *</label>
-          <input type="text" id="userId" placeholder="เช่น 66010123" required />
-        </div>
+        <!-- กริดแสดงรายการร้านค้า -->
+        <div id="shopGrid" class="grid grid-cols-1 md:grid-cols-2 gap-4"></div>
 
-        <div class="form-group">
-          <label for="pickupTime">เวลารับอาหารโดยประมาณ *</label>
-          <select id="pickupTime" required>
-            <option value="11:30">11:30 น.</option>
-            <option value="12:00" selected>12:00 น. (ช่วงพักเที่ยง)</option>
-            <option value="12:30">12:30 น.</option>
-            <option value="13:00">13:00 น.</option>
-          </select>
-        </div>
+        <!-- ส่วนแสดงเมนูอาหารเมื่อกดเข้าไปในร้านค้า -->
+        <div id="menuSection" class="hidden">
+            <div class="mb-5 p-4 rounded-2xl bg-white border border-orange-200 flex items-center justify-between shadow-sm">
+                <div>
+                    <span class="inline-block px-2.5 py-0.5 rounded-md bg-orange-50 text-[#ff6b2b] text-xs font-medium mb-1">
+                        กำลังเลือกเมนูจากร้าน
+                    </span>
+                    <h2 id="selectedShopName" class="text-lg font-bold text-gray-900">ชื่อร้านค้า</h2>
+                    <p id="selectedShopDesc" class="text-sm text-gray-500">รายละเอียดร้านค้า</p>
+                </div>
+                <div id="selectedShopIcon" class="text-4xl bg-orange-50 w-16 h-16 rounded-2xl flex items-center justify-center">🍳</div>
+            </div>
 
-        <div class="cart-box">
-          <h3>รายการที่เลือก</h3>
-          <ul id="cart-items" class="cart-list">
-            <li class="empty-text">ยังไม่ได้เลือกเมนูอาหาร</li>
-          </ul>
-          <div class="total-row">
-            <span>ยอดรวมทั้งหมด</span>
-            <strong id="total-price">0 บาท</strong>
-          </div>
+            <div id="menuGrid" class="grid grid-cols-1 md:grid-cols-2 gap-4"></div>
         </div>
+    </main>
 
-        <button type="submit" class="btn btn-primary btn-block" id="submit-btn">
-          ยืนยันการสั่งซื้อและรับบัตรคิว
+    <!-- ========================================== -->
+    <!-- 4. แถบตะกร้าสินค้าด้านล่าง -->
+    <!-- ========================================== -->
+    <div id="cartBar" class="hidden fixed bottom-5 left-1/2 -translate-x-1/2 w-[92%] max-w-lg bg-gray-900 text-white px-5 py-3.5 rounded-2xl shadow-2xl flex items-center justify-between z-40">
+        <div>
+            <div class="flex items-center gap-2 text-xs text-gray-300">
+                <span>สั่งไว้ <b id="cartCount" class="text-white">0</b> รายการ</span>
+                <span>•</span>
+                <span class="text-orange-300">เวลาพักเที่ยง <b id="cartLunchBadge">12:00</b> น.</span>
+            </div>
+            <p class="font-bold text-base mt-0.5">รวมทั้งหมด <span id="cartTotal" class="text-[#ff6b2b]">0</span> ฿</p>
+        </div>
+        <button onclick="openOrderSummary()" class="bg-[#ff6b2b] hover:bg-[#e85a1c] text-white text-sm font-semibold px-5 py-2.5 rounded-xl transition">
+            ยืนยันออเดอร์ ›
         </button>
-      </form>
+    </div>
 
-      <!-- แสดงบัตรคิวเมื่อสั่งสำเร็จ -->
-      <div id="ticket-modal" class="ticket-box hidden">
-        <p class="ticket-label">หมายเลขคิวของคุณคือ</p>
-        <div class="ticket-number" id="display-queue-no">A001</div>
-        <p class="ticket-meta" id="display-customer-info"></p>
-        <span class="status-pill status-waiting">สถานะ: กำลังรอคิวปรุงอาหาร</span>
-      </div>
-    </aside>
-  </main>
+    <!-- ========================================== -->
+    <!-- 5. หน้าต่างสรุปออเดอร์ส่งให้ร้านค้า -->
+    <!-- ========================================== -->
+    <div id="summaryModal" class="hidden fixed inset-0 bg-gray-900/50 backdrop-blur-sm flex items-center justify-center p-4 z-50">
+        <div class="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl">
+            <div class="flex items-center justify-between border-b border-gray-100 pb-3 mb-4">
+                <h3 class="text-lg font-bold text-gray-900">สรุปรายการส่งให้ร้านค้า</h3>
+                <button onclick="closeOrderSummary()" class="text-gray-400 hover:text-gray-600 text-xl">✕</button>
+            </div>
 
-  <script type="module" src="src/js/app.js"></script>
+            <!-- กล่องแสดงข้อมูลนักเรียนและเวลาพักเที่ยงที่จะส่งไปให้ร้าน -->
+            <div class="bg-orange-50/80 border border-orange-200 rounded-2xl p-3.5 mb-4 text-sm space-y-1">
+                <p class="text-gray-700">🎓 <b>เลขประจำตัวนักเรียน:</b> <span id="summaryStudentId" class="text-[#ff6b2b] font-bold"></span></p>
+                <p class="text-gray-700">🕒 <b>เวลาพักเที่ยง:</b> <span id="summaryLunchTime" class="text-gray-900 font-bold"></span> น.</p>
+            </div>
+
+            <!-- รายการอาหารที่เลือก -->
+            <div id="summaryItemsList" class="max-h-52 overflow-y-auto space-y-2.5 mb-4 pr-1 text-sm"></div>
+
+            <!-- หมายเหตุเพิ่มเติมถึงร้านค้า -->
+            <div class="mb-4">
+                <label class="block text-xs font-medium text-gray-600 mb-1">ข้อความเพิ่มเติมถึงร้านค้า (ถ้ามี)</label>
+                <input type="text" id="orderNote" placeholder="เช่น ไม่ใส่ผัก, แยกน้ำซุป"
+                    class="w-full px-3.5 py-2 rounded-xl border border-gray-200 text-sm focus:outline-none focus:border-[#ff6b2b]">
+            </div>
+
+            <div class="flex items-center justify-between border-t border-gray-100 pt-3 mb-4">
+                <span class="font-medium text-gray-600">ยอดชำระรวม</span>
+                <span class="text-xl font-bold text-[#ff6b2b]"><span id="summaryTotalPrice">0</span> ฿</span>
+            </div>
+
+            <div class="flex gap-2">
+                <button onclick="clearCart()" class="px-4 py-3 rounded-xl border border-gray-200 text-gray-600 hover:bg-gray-50 text-sm font-medium">
+                    ล้างตะกร้า
+                </button>
+                <button onclick="submitOrder()" class="flex-1 bg-[#ff6b2b] hover:bg-[#e85a1c] text-white font-semibold py-3 rounded-xl shadow-md transition">
+                    ส่งออเดอร์ให้ร้านค้า
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // ข้อมูลร้านค้าและเมนูอาหาร
+        const shopsData = [
+            {
+                id: 1,
+                name: "ร้านป้าศรีตามสั่ง",
+                category: "อาหารตามสั่ง • ปรุงสดใหม่",
+                priceRange: "เริ่มต้น 45 ฿",
+                icon: "🍳",
+                menus: [
+                    { name: "ข้าวกะเพราหมูสับไข่ดาว", detail: "เผ็ดกำลังดี ไข่ดาวกรอบ", price: 50, icon: "🍳" },
+                    { name: "ข้าวผัดหมูใส่ไข่", detail: "หอมกลิ่นกระทะ", price: 45, icon: "🍛" },
+                    { name: "ข้าวหมูกระเทียมพริกไทย", detail: "หมูนุ่มกระเทียมเจียวหอม", price: 45, icon: "🥩" },
+                    { name: "สุกี้หมูน้ำ / แห้ง", detail: "น้ำจิ้มเต้าหู้ยี้สูตรเด็ด", price: 50, icon: "🍲" }
+                ]
+            },
+            {
+                id: 2,
+                name: "ร้านเจ๊หมวยข้าวมันไก่",
+                category: "ข้าวมันไก่ต้ม • ไก่ทอด",
+                priceRange: "เริ่มต้น 45 ฿",
+                icon: "🍗",
+                menus: [
+                    { name: "ข้าวมันไก่ต้ม + น้ำซุป", detail: "เนื้อน่องสะโพกนุ่มชุ่มฉ่ำ", price: 45, icon: "🍗" },
+                    { name: "ข้าวมันไก่ทอดกรอบ", detail: "ไก่ทอดกรอบนอกนุ่มใน", price: 50, icon: "🍤" },
+                    { name: "ข้าวมันไก่ผสม (ต้ม+ทอด)", detail: "อิ่มจุใจได้ทั้งสองแบบ", price: 55, icon: "🍱" }
+                ]
+            },
+            {
+                id: 3,
+                name: "ร้านเตี๋ยวเรืออยุธยา",
+                category: "ก๋วยเตี๋ยวเรือ • น้ำตกเข้มข้น",
+                priceRange: "เริ่มต้น 40 ฿",
+                icon: "🍜",
+                menus: [
+                    { name: "ก๋วยเตี๋ยวเรือหมูน้ำตก", detail: "น้ำซุปเข้มข้นหอมเครื่องเทศ", price: 40, icon: "🍜" },
+                    { name: "ก๋วยเตี๋ยวเรือเนื้อเปื่อย", detail: "เนื้อตุ๋นเปื่อยนุ่มละลายในปาก", price: 50, icon: "🥩" },
+                    { name: "กากหมูเจียวกรอบ", detail: "ทานคู่ก๋วยเตี๋ยวเข้ากันสุดๆ", price: 15, icon: "🥓" }
+                ]
+            },
+            {
+                id: 4,
+                name: "ร้านนายฮง",
+                category: "ข้าวหมูแดง • หมูกรอบ",
+                priceRange: "เริ่มต้น 50 ฿",
+                icon: "🥩",
+                menus: [
+                    { name: "ข้าวหมูแดงหมูกรอบ", detail: "น้ำราดสูตรโบราณกลมกล่อม", price: 55, icon: "🥩" },
+                    { name: "ข้าวหมูกรอบล้วน", detail: "หนังกรอบฟู เนื้อนุ่ม", price: 60, icon: "🥓" },
+                    { name: "บะหมี่เกี๊ยวหมูแดง", detail: "เส้นบะหมี่ไข่เหนียวนุ่ม", price: 50, icon: "🍜" }
+                ]
+            },
+            {
+                id: 5,
+                name: "ร้านสุกี้จานด่วน",
+                category: "สุกี้โบราณ • คั่วไก่",
+                priceRange: "เริ่มต้น 50 ฿",
+                icon: "🍲",
+                menus: [
+                    { name: "สุกี้แห้งรวมมิตร", detail: "ผัดไฟแรงหอมกลิ่นคั่วกระทะ", price: 50, icon: "🍲" },
+                    { name: "สุกี้น้ำทะเล", detail: "กุ้ง หมึก สดใหม่", price: 60, icon: "🦐" },
+                    { name: "ก๋วยเตี๋ยวคั่วไก่", detail: "เสิร์ฟพร้อมปาท่องโก๋กรอบ", price: 50, icon: "🍳" }
+                ]
+            },
+            {
+                id: 6,
+                name: "ร้านน้ำป้าติ๋ม",
+                category: "ชาไทย • กาแฟโบราณ • น้ำหวาน",
+                priceRange: "เริ่มต้น 25 ฿",
+                icon: "🧋",
+                menus: [
+                    { name: "ชาไทยเย็นหวานน้อย", detail: "ชาใต้แท้ หอมเข้มข้น", price: 25, icon: "🧋" },
+                    { name: "โอเลี้ยงยกล้อ", detail: "เข้มข้นหวานมันชื่นใจ", price: 25, icon: "🥤" },
+                    { name: "ชามะนาวน้ำผึ้ง", detail: "เปรี้ยวหวานสดชื่น", price: 30, icon: "🍋" }
+                ]
+            }
+        ];
+
+        // ดึงฐานข้อมูลนักเรียนที่ลงทะเบียนไว้ในเบราว์เซอร์ (LocalStorage)
+        let registeredStudents = JSON.parse(localStorage.getItem('schoolCanteenStudents')) || {
+            "65001": { name: "ด.ช. ทดสอบ ระบบ", classRoom: "ม.3/1", lunchTime: "12:00" }
+        };
+
+        let currentUser = {
+            studentId: "",
+            name: "",
+            classRoom: "",
+            lunchTime: "12:00"
+        };
+        let cart = [];
+
+        // สลับแท็บระหว่าง เข้าสู่ระบบ / ลงทะเบียนใหม่
+        function switchAuthTab(tab) {
+            const loginForm = document.getElementById('loginForm');
+            const registerForm = document.getElementById('registerForm');
+            const tabLogin = document.getElementById('tabLogin');
+            const tabRegister = document.getElementById('tabRegister');
+            document.getElementById('loginError').classList.add('hidden');
+
+            if (tab === 'login') {
+                loginForm.classList.remove('hidden');
+                registerForm.classList.add('hidden');
+                tabLogin.className = "py-2 rounded-lg text-sm font-semibold bg-white text-gray-900 shadow-sm transition";
+                tabRegister.className = "py-2 rounded-lg text-sm font-medium text-gray-500 hover:text-gray-800 transition";
+            } else {
+                loginForm.classList.add('hidden');
+                registerForm.classList.remove('hidden');
+                tabRegister.className = "py-2 rounded-lg text-sm font-semibold bg-white text-gray-900 shadow-sm transition";
+                tabLogin.className = "py-2 rounded-lg text-sm font-medium text-gray-500 hover:text-gray-800 transition";
+            }
+        }
+
+        // บันทึกการลงทะเบียนนักเรียนใหม่
+        function handleRegister(event) {
+            event.preventDefault();
+            const id = document.getElementById('regStudentId').value.trim();
+            const name = document.getElementById('regStudentName').value.trim();
+            const classRoom = document.getElementById('regStudentClass').value.trim();
+            const lunchTime = document.getElementById('regLunchTime').value;
+
+            registeredStudents[id] = { name, classRoom, lunchTime };
+            localStorage.setItem('schoolCanteenStudents', JSON.stringify(registeredStudents));
+
+            enterApp(id, name, classRoom, lunchTime);
+        }
+
+        // เข้าสู่ระบบด้วยเลขประจำตัวนักเรียน
+        function handleLogin(event) {
+            event.preventDefault();
+            const id = document.getElementById('loginStudentId').value.trim();
+            const lunchTime = document.getElementById('loginLunchTime').value;
+
+            if (!registeredStudents[id]) {
+                document.getElementById('loginError').classList.remove('hidden');
+                document.getElementById('regStudentId').value = id;
+                document.getElementById('regLunchTime').value = lunchTime;
+                return;
+            }
+
+            const student = registeredStudents[id];
+            enterApp(id, student.name, student.classRoom, lunchTime);
+        }
+
+        // อัปเดตข้อมูลเข้าสู่หน้าหลัก
+        function enterApp(id, name, classRoom, lunchTime) {
+            currentUser = { studentId: id, name, classRoom, lunchTime };
+
+            document.getElementById('displayStudentId').innerText = id;
+            document.getElementById('displayStudentInfo').innerText = `(${name} • ${classRoom})`;
+            document.getElementById('headerLunchTime').value = lunchTime;
+            document.getElementById('cartLunchBadge').innerText = lunchTime;
+
+            document.getElementById('authModal').classList.add('hidden');
+        }
+
+        // ซิงค์เวลาพักเที่ยงเมื่อเปลี่ยนจากแถบด้านบน
+        function syncLunchTime(newTime) {
+            currentUser.lunchTime = newTime;
+            document.getElementById('cartLunchBadge').innerText = newTime;
+        }
+
+        // ออกจากระบบ
+        function logout() {
+            document.getElementById('loginError').classList.add('hidden');
+            document.getElementById('authModal').classList.remove('hidden');
+        }
+
+        // แสดงการ์ดร้านค้าทั้งหมด
+        function renderShops() {
+            const shopGrid = document.getElementById('shopGrid');
+            shopGrid.innerHTML = shopsData.map(shop => `
+                <div onclick="openShop(${shop.id})" class="cursor-pointer bg-white border border-gray-200/80 rounded-2xl p-5 card-shadow flex flex-col justify-between">
+                    <div>
+                        <div class="text-4xl mb-4">${shop.icon}</div>
+                        <h2 class="text-lg font-bold text-gray-900 mb-1">${shop.name}</h2>
+                        <p class="text-sm text-gray-500 mb-5">${shop.category}</p>
+                    </div>
+                    <div class="flex items-center justify-between pt-1">
+                        <span class="text-[#ff6b2b] font-bold text-base">${shop.priceRange}</span>
+                        <button class="bg-[#ff6b2b] hover:bg-[#e85a1c] text-white text-sm font-medium px-4 py-1.5 rounded-xl transition">
+                            ดูเมนู ›
+                        </button>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        // เปิดดูเมนูอาหารภายในร้านค้า
+        function openShop(shopId) {
+            const shop = shopsData.find(s => s.id === shopId);
+            if (!shop) return;
+
+            document.getElementById('shopGrid').classList.add('hidden');
+            document.getElementById('menuSection').classList.remove('hidden');
+            document.getElementById('backBtn').classList.remove('hidden');
+            document.getElementById('pageTitle').innerText = 'เลือกเมนูอาหาร';
+
+            document.getElementById('selectedShopName').innerText = shop.name;
+            document.getElementById('selectedShopDesc').innerText = shop.category;
+            document.getElementById('selectedShopIcon').innerText = shop.icon;
+
+            const menuGrid = document.getElementById('menuGrid');
+            menuGrid.innerHTML = shop.menus.map(menu => `
+                <div class="bg-white border border-gray-200/80 rounded-2xl p-5 card-shadow flex flex-col justify-between">
+                    <div>
+                        <div class="text-4xl mb-4">${menu.icon}</div>
+                        <h3 class="text-lg font-bold text-gray-900 mb-1">${menu.name}</h3>
+                        <p class="text-sm text-gray-500 mb-5">${menu.detail}</p>
+                    </div>
+                    <div class="flex items-center justify-between pt-1">
+                        <span class="text-[#ff6b2b] font-bold text-lg">${menu.price} ฿</span>
+                        <button onclick="addToCart('${shop.name}', '${menu.name}', ${menu.price})" class="bg-[#ff6b2b] hover:bg-[#e85a1c] active:scale-95 text-white text-sm font-medium px-4 py-1.5 rounded-xl transition">
+                            + เพิ่ม
+                        </button>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        // ย้อนกลับไปหน้ารวมร้านค้า
+        function showShops() {
+            document.getElementById('menuSection').classList.add('hidden');
+            document.getElementById('backBtn').classList.add('hidden');
+            document.getElementById('shopGrid').classList.remove('hidden');
+            document.getElementById('pageTitle').innerText = '1. เลือกร้านค้าล่วงหน้า';
+        }
+
+        // เพิ่มอาหารลงตะกร้า
+        function addToCart(shopName, menuName, price) {
+            cart.push({ shopName, menuName, price });
+            updateCartUI();
+        }
+
+        function updateCartUI() {
+            const total = cart.reduce((sum, item) => sum + item.price, 0);
+            document.getElementById('cartCount').innerText = cart.length;
+            document.getElementById('cartTotal').innerText = total;
+
+            if (cart.length > 0) {
+                document.getElementById('cartBar').classList.remove('hidden');
+            } else {
+                document.getElementById('cartBar').classList.add('hidden');
+            }
+        }
+
+        // เปิดหน้าต่างสรุปออเดอร์ก่อนส่งให้ร้านค้า
+        function openOrderSummary() {
+            document.getElementById('summaryStudentId').innerText = `${currentUser.studentId} (${currentUser.name} • ${currentUser.classRoom})`;
+            document.getElementById('summaryLunchTime').innerText = currentUser.lunchTime;
+
+            const listEl = document.getElementById('summaryItemsList');
+            listEl.innerHTML = cart.map((item, index) => `
+                <div class="flex items-center justify-between bg-gray-50 px-3 py-2 rounded-xl">
+                    <div>
+                        <p class="font-semibold text-gray-800">${item.menuName}</p>
+                        <p class="text-xs text-gray-500">${item.shopName}</p>
+                    </div>
+                    <div class="flex items-center gap-3">
+                        <span class="font-bold text-[#ff6b2b]">${item.price} ฿</span>
+                        <button onclick="removeItem(${index})" class="text-xs text-red-400 hover:text-red-600">ลบ</button>
+                    </div>
+                </div>
+            `).join('');
+
+            const total = cart.reduce((sum, item) => sum + item.price, 0);
+            document.getElementById('summaryTotalPrice').innerText = total;
+            document.getElementById('summaryModal').classList.remove('hidden');
+        }
+
+        function closeOrderSummary() {
+            document.getElementById('summaryModal').classList.add('hidden');
+        }
+
+        function removeItem(index) {
+            cart.splice(index, 1);
+            updateCartUI();
+            if (cart.length === 0) {
+                closeOrderSummary();
+            } else {
+                openOrderSummary();
+            }
+        }
+
+        function clearCart() {
+            cart = [];
+            updateCartUI();
+            closeOrderSummary();
+        }
+
+        // ยืนยันส่งออเดอร์ให้ร้านค้า
+        function submitOrder() {
+            const note = document.getElementById('orderNote').value.trim();
+            const total = cart.reduce((sum, item) => sum + item.price, 0);
+
+            alert(
+                `✅ ส่งออเดอร์ให้ร้านค้าเรียบร้อยแล้ว!\n\n` +
+                `🎓 เลขประจำตัวนักเรียน: ${currentUser.studentId} (${currentUser.name})\n` +
+                `🕒 เวลาพักเที่ยง: ${currentUser.lunchTime} น.\n` +
+                `🍱 จำนวน: ${cart.length} รายการ (รวม ${total} บาท)\n` +
+                (note ? `📝 หมายเหตุ: ${note}` : ``)
+            );
+
+            clearCart();
+            document.getElementById('orderNote').value = '';
+            showShops();
+        }
+
+        // เริ่มต้นโหลดหน้าร้านค้า
+        renderShops();
+    </script>
 </body>
 </html>
