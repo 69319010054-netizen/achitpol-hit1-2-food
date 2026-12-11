@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>ระบบสั่งอาหารล่วงหน้าสำหรับนักเรียน</title>
+    <title>ระบบสั่งอาหารล่วงหน้าโรงอาหาร</title>
     <!-- ฟอนต์ภาษาไทย Prompt -->
     <link href="https://fonts.googleapis.com/css2?family=Prompt:wght@400;500;600;700&display=swap" rel="stylesheet">
     <!-- Tailwind CSS -->
@@ -28,12 +28,12 @@
 <body class="min-h-screen pb-28">
 
     <!-- ========================================== -->
-    <!-- 1. หน้าต่างเข้าสู่ระบบ & ลงทะเบียนนักเรียน -->
+    <!-- 1. หน้าต่างเข้าสู่ระบบ & ลงทะเบียน (เลือกบทบาท) -->
     <!-- ========================================== -->
-    <div id="authModal" class="fixed inset-0 bg-gray-900/50 backdrop-blur-sm flex items-center justify-center p-4 z-50">
-        <div class="bg-white rounded-3xl max-w-md w-full p-7 shadow-2xl border border-gray-100">
+    <div id="authModal" class="fixed inset-0 bg-gray-900/50 backdrop-blur-sm flex items-center justify-center p-4 z-50 overflow-y-auto">
+        <div class="bg-white rounded-3xl max-w-md w-full p-7 shadow-2xl border border-gray-100 my-auto">
             <div class="w-14 h-14 bg-orange-50 text-[#ff6b2b] rounded-2xl flex items-center justify-center text-3xl mb-4">
-                🎓
+                🍽️
             </div>
 
             <!-- ปุ่มสลับแท็บ เข้าสู่ระบบ / ลงทะเบียน -->
@@ -46,11 +46,11 @@
                 </button>
             </div>
 
-            <!-- ฟอร์มเข้าสู่ระบบ (ใช้เฉพาะเลขประจำตัว + เวลาพักเที่ยง) -->
+            <!-- ฟอร์มเข้าสู่ระบบ -->
             <form id="loginForm" onsubmit="handleLogin(event)" class="space-y-4">
                 <div>
-                    <label class="block text-sm font-medium text-gray-700 mb-1">เลขประจำตัวนักเรียน <span class="text-red-500">*</span></label>
-                    <input type="text" id="loginStudentId" required placeholder="กรอกเลขประจำตัวนักเรียน เช่น 65012" pattern="[0-9]+" title="กรุณากรอกตัวเลขเท่านั้น"
+                    <label class="block text-sm font-medium text-gray-700 mb-1">เลขประจำตัวนักเรียน / รหัสผู้ใช้งาน <span class="text-red-500">*</span></label>
+                    <input type="text" id="loginUserId" required placeholder="เช่น 65001 (นักเรียน), T001 (อาจารย์), ADMIN"
                         class="w-full px-4 py-3 rounded-xl border border-gray-200 focus:outline-none focus:border-[#ff6b2b] focus:ring-2 focus:ring-orange-100 text-base">
                 </div>
 
@@ -61,7 +61,7 @@
                 </div>
 
                 <p id="loginError" class="hidden text-xs text-red-500 bg-red-50 p-2.5 rounded-lg">
-                    ไม่พบเลขประจำตัวนี้ในระบบ กรุณากดแท็บ "ลงทะเบียนใหม่" ก่อนใช้งาน
+                    ไม่พบรหัสผู้ใช้งานนี้ในระบบ กรุณากดแท็บ "ลงทะเบียนใหม่" ก่อนใช้งาน
                 </p>
 
                 <button type="submit" class="w-full bg-[#ff6b2b] hover:bg-[#e85a1c] text-white font-semibold py-3.5 rounded-xl shadow-md shadow-orange-200 transition mt-2">
@@ -69,30 +69,54 @@
                 </button>
             </form>
 
-            <!-- ฟอร์มลงทะเบียนนักเรียนใหม่ -->
-            <form id="registerForm" onsubmit="handleRegister(event)" class="hidden space-y-4">
+            <!-- ฟอร์มลงทะเบียน (เลือกบทบาท: นักเรียน / อาจารย์ / Admin ผู้ดูแลระบบ) -->
+            <form id="registerForm" onsubmit="handleRegister(event)" class="hidden space-y-3.5">
                 <div>
-                    <label class="block text-sm font-medium text-gray-700 mb-1">เลขประจำตัวนักเรียน <span class="text-red-500">*</span></label>
-                    <input type="text" id="regStudentId" required placeholder="เช่น 65012" pattern="[0-9]+" title="กรุณากรอกตัวเลขเท่านั้น"
-                        class="w-full px-4 py-3 rounded-xl border border-gray-200 focus:outline-none focus:border-[#ff6b2b] focus:ring-2 focus:ring-orange-100 text-base">
+                    <label class="block text-sm font-medium text-gray-700 mb-1.5">เลือกประเภทผู้ใช้งาน <span class="text-red-500">*</span></label>
+                    <div class="grid grid-cols-3 gap-2">
+                        <label class="cursor-pointer">
+                            <input type="radio" name="userRole" value="นักเรียน" checked onchange="toggleRoleFields()" class="peer sr-only">
+                            <div class="text-center py-2.5 px-2 rounded-xl border border-gray-200 text-xs font-semibold text-gray-600 peer-checked:border-[#ff6b2b] peer-checked:bg-orange-50 peer-checked:text-[#ff6b2b] transition">
+                                🎓 นักเรียน
+                            </div>
+                        </label>
+                        <label class="cursor-pointer">
+                            <input type="radio" name="userRole" value="อาจารย์" onchange="toggleRoleFields()" class="peer sr-only">
+                            <div class="text-center py-2.5 px-2 rounded-xl border border-gray-200 text-xs font-semibold text-gray-600 peer-checked:border-[#ff6b2b] peer-checked:bg-orange-50 peer-checked:text-[#ff6b2b] transition">
+                                👩‍🏫 อาจารย์
+                            </div>
+                        </label>
+                        <label class="cursor-pointer">
+                            <input type="radio" name="userRole" value="Admin ผู้ดูแลระบบ" onchange="toggleRoleFields()" class="peer sr-only">
+                            <div class="text-center py-2.5 px-2 rounded-xl border border-gray-200 text-xs font-semibold text-gray-600 peer-checked:border-[#ff6b2b] peer-checked:bg-orange-50 peer-checked:text-[#ff6b2b] transition">
+                                🛡️ Admin
+                            </div>
+                        </label>
+                    </div>
+                </div>
+
+                <div>
+                    <label id="regIdLabel" class="block text-sm font-medium text-gray-700 mb-1">เลขประจำตัวนักเรียน <span class="text-red-500">*</span></label>
+                    <input type="text" id="regUserId" required placeholder="เช่น 65012"
+                        class="w-full px-4 py-2.5 rounded-xl border border-gray-200 focus:outline-none focus:border-[#ff6b2b] focus:ring-2 focus:ring-orange-100 text-base">
                 </div>
 
                 <div>
                     <label class="block text-sm font-medium text-gray-700 mb-1">ชื่อ - นามสกุล <span class="text-red-500">*</span></label>
-                    <input type="text" id="regStudentName" required placeholder="เช่น ด.ช. รักเรียน ขยันยิ่ง"
-                        class="w-full px-4 py-3 rounded-xl border border-gray-200 focus:outline-none focus:border-[#ff6b2b] focus:ring-2 focus:ring-orange-100 text-base">
+                    <input type="text" id="regUserName" required placeholder="ระบุชื่อ - นามสกุล"
+                        class="w-full px-4 py-2.5 rounded-xl border border-gray-200 focus:outline-none focus:border-[#ff6b2b] focus:ring-2 focus:ring-orange-100 text-base">
+                </div>
+
+                <div id="extraDetailField">
+                    <label id="regExtraLabel" class="block text-sm font-medium text-gray-700 mb-1">ชั้น / ห้อง <span class="text-red-500">*</span></label>
+                    <input type="text" id="regUserExtra" required placeholder="เช่น ม.3/1"
+                        class="w-full px-4 py-2.5 rounded-xl border border-gray-200 focus:outline-none focus:border-[#ff6b2b] focus:ring-2 focus:ring-orange-100 text-base">
                 </div>
 
                 <div>
-                    <label class="block text-sm font-medium text-gray-700 mb-1">ชั้น / ห้อง <span class="text-red-500">*</span></label>
-                    <input type="text" id="regStudentClass" required placeholder="เช่น ม.3/1"
-                        class="w-full px-4 py-3 rounded-xl border border-gray-200 focus:outline-none focus:border-[#ff6b2b] focus:ring-2 focus:ring-orange-100 text-base">
-                </div>
-
-                <div>
-                    <label class="block text-sm font-medium text-gray-700 mb-1">เวลาพักเที่ยงปกติ <span class="text-red-500">*</span></label>
+                    <label class="block text-sm font-medium text-gray-700 mb-1">เวลาพักเที่ยง <span class="text-red-500">*</span></label>
                     <input type="time" id="regLunchTime" value="12:00" required
-                        class="w-full px-4 py-3 rounded-xl border border-gray-200 focus:outline-none focus:border-[#ff6b2b] focus:ring-2 focus:ring-orange-100 text-base bg-white">
+                        class="w-full px-4 py-2.5 rounded-xl border border-gray-200 focus:outline-none focus:border-[#ff6b2b] focus:ring-2 focus:ring-orange-100 text-base bg-white">
                 </div>
 
                 <button type="submit" class="w-full bg-[#ff6b2b] hover:bg-[#e85a1c] text-white font-semibold py-3.5 rounded-xl shadow-md shadow-orange-200 transition mt-2">
@@ -103,21 +127,22 @@
     </div>
 
     <!-- ========================================== -->
-    <!-- 2. แถบข้อมูลนักเรียน & เวลาพักเที่ยงด้านบน -->
+    <!-- 2. แถบข้อมูลผู้ใช้งาน & เวลาพักเที่ยงด้านบน -->
     <!-- ========================================== -->
     <header class="bg-white border-b border-gray-200/80 sticky top-0 z-30">
         <div class="max-w-4xl mx-auto px-6 py-3.5 flex flex-wrap items-center justify-between gap-3">
             <div class="flex items-center gap-3">
-                <div class="w-10 h-10 rounded-full bg-orange-100 text-[#ff6b2b] font-bold flex items-center justify-center text-sm">
-                    ID
+                <div id="roleAvatar" class="w-10 h-10 rounded-full bg-orange-100 text-[#ff6b2b] font-bold flex items-center justify-center text-lg">
+                    🎓
                 </div>
                 <div>
-                    <div class="flex items-center gap-2">
-                        <span class="text-sm font-bold text-gray-900">รหัส: <span id="displayStudentId" class="text-[#ff6b2b]">-</span></span>
-                        <span id="displayStudentInfo" class="text-xs text-gray-500"></span>
+                    <div class="flex flex-wrap items-center gap-2">
+                        <span id="displayRoleBadge" class="text-xs font-semibold px-2 py-0.5 rounded-md bg-orange-100 text-[#ff6b2b]">นักเรียน</span>
+                        <span class="text-sm font-bold text-gray-900">รหัส: <span id="displayUserId" class="text-[#ff6b2b]">-</span></span>
+                        <span id="displayUserInfo" class="text-xs text-gray-500"></span>
                     </div>
                     <!-- ปุ่มปรับเวลาพักเที่ยงให้ร้านค้ารู้ได้ตลอดเวลา -->
-                    <div class="flex items-center gap-1.5 mt-0.5">
+                    <div class="flex items-center gap-1.5 mt-1">
                         <span class="text-xs text-gray-500">🕒 เวลาพักเที่ยง:</span>
                         <input type="time" id="headerLunchTime" onchange="syncLunchTime(this.value)"
                             class="text-xs font-semibold text-orange-700 bg-orange-50 px-2 py-0.5 rounded-md border border-orange-200 focus:outline-none cursor-pointer">
@@ -126,9 +151,15 @@
                 </div>
             </div>
 
-            <button onclick="logout()" class="text-xs text-gray-500 hover:text-red-500 px-3 py-1.5 rounded-lg border border-gray-200 hover:border-red-200 transition">
-                ออกจากระบบ
-            </button>
+            <div class="flex items-center gap-2">
+                <!-- ปุ่มสำหรับ Admin ผู้ดูแลระบบ ดูรายการสั่งอาหารทั้งหมด -->
+                <button id="adminPanelBtn" onclick="toggleAdminPanel()" class="hidden text-xs font-semibold bg-gray-900 text-white hover:bg-gray-800 px-3.5 py-1.5 rounded-lg transition">
+                    📋 รายการออเดอร์ทั้งหมด (<span id="totalOrdersCount">0</span>)
+                </button>
+                <button onclick="logout()" class="text-xs text-gray-500 hover:text-red-500 px-3 py-1.5 rounded-lg border border-gray-200 hover:border-red-200 transition">
+                    ออกจากระบบ
+                </button>
+            </div>
         </div>
     </header>
 
@@ -197,9 +228,9 @@
                 <button onclick="closeOrderSummary()" class="text-gray-400 hover:text-gray-600 text-xl">✕</button>
             </div>
 
-            <!-- กล่องแสดงข้อมูลนักเรียนและเวลาพักเที่ยงที่จะส่งไปให้ร้าน -->
+            <!-- กล่องแสดงข้อมูลผู้สั่งและเวลาพักเที่ยงที่จะส่งไปให้ร้าน -->
             <div class="bg-orange-50/80 border border-orange-200 rounded-2xl p-3.5 mb-4 text-sm space-y-1">
-                <p class="text-gray-700">🎓 <b>เลขประจำตัวนักเรียน:</b> <span id="summaryStudentId" class="text-[#ff6b2b] font-bold"></span></p>
+                <p class="text-gray-700">👤 <b>ผู้สั่ง (<span id="summaryRole"></span>):</b> <span id="summaryUserId" class="text-[#ff6b2b] font-bold"></span></p>
                 <p class="text-gray-700">🕒 <b>เวลาพักเที่ยง:</b> <span id="summaryLunchTime" class="text-gray-900 font-bold"></span> น.</p>
             </div>
 
@@ -225,6 +256,25 @@
                 <button onclick="submitOrder()" class="flex-1 bg-[#ff6b2b] hover:bg-[#e85a1c] text-white font-semibold py-3 rounded-xl shadow-md transition">
                     ส่งออเดอร์ให้ร้านค้า
                 </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ========================================== -->
+    <!-- 6. หน้าต่างดูรายการออเดอร์ทั้งหมด (เฉพาะ Admin) -->
+    <!-- ========================================== -->
+    <div id="adminModal" class="hidden fixed inset-0 bg-gray-900/50 backdrop-blur-sm flex items-center justify-center p-4 z-50">
+        <div class="bg-white rounded-3xl max-w-2xl w-full p-6 shadow-2xl">
+            <div class="flex items-center justify-between border-b border-gray-100 pb-3 mb-4">
+                <div>
+                    <h3 class="text-lg font-bold text-gray-900">🛡️ แผงควบคุมผู้ดูแลระบบ (Admin)</h3>
+                    <p class="text-xs text-gray-500">ตรวจสอบออเดอร์และเวลาพักเที่ยงที่ส่งไปยังร้านค้า</p>
+                </div>
+                <button onclick="toggleAdminPanel()" class="text-gray-400 hover:text-gray-600 text-xl">✕</button>
+            </div>
+
+            <div id="adminOrdersList" class="max-h-80 overflow-y-auto space-y-3 text-sm">
+                <!-- รายการออเดอร์ทั้งหมดจะแสดงตรงนี้ -->
             </div>
         </div>
     </div>
@@ -307,18 +357,49 @@
             }
         ];
 
-        // ดึงฐานข้อมูลนักเรียนที่ลงทะเบียนไว้ในเบราว์เซอร์ (LocalStorage)
-        let registeredStudents = JSON.parse(localStorage.getItem('schoolCanteenStudents')) || {
-            "65001": { name: "ด.ช. ทดสอบ ระบบ", classRoom: "ม.3/1", lunchTime: "12:00" }
+        // ฐานข้อมูลผู้ใช้งานเริ่มต้น (รองรับ นักเรียน, อาจารย์, Admin ผู้ดูแลระบบ)
+        let registeredUsers = JSON.parse(localStorage.getItem('schoolCanteenUsersV2')) || {
+            "65001": { role: "นักเรียน", name: "ด.ช. ทดสอบ ระบบ", extra: "ม.3/1", lunchTime: "12:00" },
+            "T001": { role: "อาจารย์", name: "อ.สมชาย ใจดี", extra: "หมวดวิทยาศาสตร์", lunchTime: "12:00" },
+            "ADMIN": { role: "Admin ผู้ดูแลระบบ", name: "ผู้ดูแลระบบโรงอาหาร", extra: "ฝ่ายบริหาร", lunchTime: "12:00" }
         };
 
+        let allOrders = JSON.parse(localStorage.getItem('schoolCanteenOrders')) || [];
+
         let currentUser = {
-            studentId: "",
+            userId: "",
+            role: "นักเรียน",
             name: "",
-            classRoom: "",
+            extra: "",
             lunchTime: "12:00"
         };
         let cart = [];
+
+        // ปรับช่องกรอกข้อมูลตามบทบาทที่เลือกในหน้าลงทะเบียน
+        function toggleRoleFields() {
+            const role = document.querySelector('input[name="userRole"]:checked').value;
+            const idLabel = document.getElementById('regIdLabel');
+            const idInput = document.getElementById('regUserId');
+            const extraLabel = document.getElementById('regExtraLabel');
+            const extraInput = document.getElementById('regUserExtra');
+
+            if (role === "นักเรียน") {
+                idLabel.innerHTML = 'เลขประจำตัวนักเรียน <span class="text-red-500">*</span>';
+                idInput.placeholder = 'เช่น 65012';
+                extraLabel.innerHTML = 'ชั้น / ห้อง <span class="text-red-500">*</span>';
+                extraInput.placeholder = 'เช่น ม.3/1';
+            } else if (role === "อาจารย์") {
+                idLabel.innerHTML = 'รหัสประจำตัวอาจารย์ <span class="text-red-500">*</span>';
+                idInput.placeholder = 'เช่น T002';
+                extraLabel.innerHTML = 'กลุ่มสาระ / แผนก <span class="text-red-500">*</span>';
+                extraInput.placeholder = 'เช่น หมวดคณิตศาสตร์';
+            } else {
+                idLabel.innerHTML = 'รหัสผู้ดูแลระบบ (Admin ID) <span class="text-red-500">*</span>';
+                idInput.placeholder = 'เช่น ADMIN01';
+                extraLabel.innerHTML = 'ตำแหน่ง / ฝ่าย <span class="text-red-500">*</span>';
+                extraInput.placeholder = 'เช่น ผู้ดูแลระบบโรงอาหาร';
+            }
+        }
 
         // สลับแท็บระหว่าง เข้าสู่ระบบ / ลงทะเบียนใหม่
         function switchAuthTab(tab) {
@@ -341,45 +422,63 @@
             }
         }
 
-        // บันทึกการลงทะเบียนนักเรียนใหม่
+        // บันทึกการลงทะเบียนใหม่
         function handleRegister(event) {
             event.preventDefault();
-            const id = document.getElementById('regStudentId').value.trim();
-            const name = document.getElementById('regStudentName').value.trim();
-            const classRoom = document.getElementById('regStudentClass').value.trim();
+            const role = document.querySelector('input[name="userRole"]:checked').value;
+            const id = document.getElementById('regUserId').value.trim().toUpperCase();
+            const name = document.getElementById('regUserName').value.trim();
+            const extra = document.getElementById('regUserExtra').value.trim();
             const lunchTime = document.getElementById('regLunchTime').value;
 
-            registeredStudents[id] = { name, classRoom, lunchTime };
-            localStorage.setItem('schoolCanteenStudents', JSON.stringify(registeredStudents));
+            registeredUsers[id] = { role, name, extra, lunchTime };
+            localStorage.setItem('schoolCanteenUsersV2', JSON.stringify(registeredUsers));
 
-            enterApp(id, name, classRoom, lunchTime);
+            enterApp(id, role, name, extra, lunchTime);
         }
 
-        // เข้าสู่ระบบด้วยเลขประจำตัวนักเรียน
+        // เข้าสู่ระบบ
         function handleLogin(event) {
             event.preventDefault();
-            const id = document.getElementById('loginStudentId').value.trim();
+            const id = document.getElementById('loginUserId').value.trim().toUpperCase();
             const lunchTime = document.getElementById('loginLunchTime').value;
 
-            if (!registeredStudents[id]) {
+            if (!registeredUsers[id]) {
                 document.getElementById('loginError').classList.remove('hidden');
-                document.getElementById('regStudentId').value = id;
+                document.getElementById('regUserId').value = id;
                 document.getElementById('regLunchTime').value = lunchTime;
                 return;
             }
 
-            const student = registeredStudents[id];
-            enterApp(id, student.name, student.classRoom, lunchTime);
+            const user = registeredUsers[id];
+            enterApp(id, user.role, user.name, user.extra, lunchTime);
         }
 
-        // อัปเดตข้อมูลเข้าสู่หน้าหลัก
-        function enterApp(id, name, classRoom, lunchTime) {
-            currentUser = { studentId: id, name, classRoom, lunchTime };
+        // เข้าสู่หน้าหลักของแอป
+        function enterApp(id, role, name, extra, lunchTime) {
+            currentUser = { userId: id, role, name, extra, lunchTime };
 
-            document.getElementById('displayStudentId').innerText = id;
-            document.getElementById('displayStudentInfo').innerText = `(${name} • ${classRoom})`;
+            document.getElementById('displayUserId').innerText = id;
+            document.getElementById('displayUserInfo').innerText = `(${name} • ${extra})`;
+            document.getElementById('displayRoleBadge').innerText = role;
             document.getElementById('headerLunchTime').value = lunchTime;
             document.getElementById('cartLunchBadge').innerText = lunchTime;
+
+            // ตั้งค่าไอคอนและปุ่มเฉพาะบทบาท
+            const avatar = document.getElementById('roleAvatar');
+            const adminBtn = document.getElementById('adminPanelBtn');
+
+            if (role === "นักเรียน") {
+                avatar.innerText = "🎓";
+                adminBtn.classList.add('hidden');
+            } else if (role === "อาจารย์") {
+                avatar.innerText = "👩‍🏫";
+                adminBtn.classList.add('hidden');
+            } else {
+                avatar.innerText = "🛡️";
+                adminBtn.classList.remove('hidden');
+                document.getElementById('totalOrdersCount').innerText = allOrders.length;
+            }
 
             document.getElementById('authModal').classList.add('hidden');
         }
@@ -476,7 +575,8 @@
 
         // เปิดหน้าต่างสรุปออเดอร์ก่อนส่งให้ร้านค้า
         function openOrderSummary() {
-            document.getElementById('summaryStudentId').innerText = `${currentUser.studentId} (${currentUser.name} • ${currentUser.classRoom})`;
+            document.getElementById('summaryRole').innerText = currentUser.role;
+            document.getElementById('summaryUserId').innerText = `${currentUser.userId} (${currentUser.name} • ${currentUser.extra})`;
             document.getElementById('summaryLunchTime').innerText = currentUser.lunchTime;
 
             const listEl = document.getElementById('summaryItemsList');
@@ -518,14 +618,29 @@
             closeOrderSummary();
         }
 
-        // ยืนยันส่งออเดอร์ให้ร้านค้า
+        // ยืนยันส่งออเดอร์ให้ร้านค้าและบันทึกเข้าระบบ Admin
         function submitOrder() {
             const note = document.getElementById('orderNote').value.trim();
             const total = cart.reduce((sum, item) => sum + item.price, 0);
 
+            const newOrder = {
+                orderId: "ORD-" + Math.floor(1000 + Math.random() * 9000),
+                userId: currentUser.userId,
+                role: currentUser.role,
+                name: currentUser.name,
+                lunchTime: currentUser.lunchTime,
+                items: [...cart],
+                total: total,
+                note: note
+            };
+
+            allOrders.unshift(newOrder);
+            localStorage.setItem('schoolCanteenOrders', JSON.stringify(allOrders));
+            document.getElementById('totalOrdersCount').innerText = allOrders.length;
+
             alert(
                 `✅ ส่งออเดอร์ให้ร้านค้าเรียบร้อยแล้ว!\n\n` +
-                `🎓 เลขประจำตัวนักเรียน: ${currentUser.studentId} (${currentUser.name})\n` +
+                `👤 ผู้สั่ง (${currentUser.role}): ${currentUser.userId} - ${currentUser.name}\n` +
                 `🕒 เวลาพักเที่ยง: ${currentUser.lunchTime} น.\n` +
                 `🍱 จำนวน: ${cart.length} รายการ (รวม ${total} บาท)\n` +
                 (note ? `📝 หมายเหตุ: ${note}` : ``)
@@ -534,6 +649,40 @@
             clearCart();
             document.getElementById('orderNote').value = '';
             showShops();
+        }
+
+        // เปิด-ปิดหน้าต่างรายการออเดอร์สำหรับ Admin
+        function toggleAdminPanel() {
+            const modal = document.getElementById('adminModal');
+            modal.classList.toggle('hidden');
+
+            if (!modal.classList.contains('hidden')) {
+                const listEl = document.getElementById('adminOrdersList');
+                if (allOrders.length === 0) {
+                    listEl.innerHTML = `<p class="text-center text-gray-400 py-8">ยังไม่มีรายการสั่งอาหารในระบบ</p>`;
+                    return;
+                }
+
+                listEl.innerHTML = allOrders.map(ord => `
+                    <div class="border border-gray-200 rounded-2xl p-4 bg-gray-50/50">
+                        <div class="flex items-center justify-between mb-2">
+                            <div>
+                                <span class="font-bold text-gray-900">${ord.orderId}</span>
+                                <span class="ml-2 text-xs px-2 py-0.5 rounded bg-orange-100 text-[#ff6b2b] font-semibold">${ord.role}</span>
+                                <span class="ml-1 text-xs text-gray-600">${ord.userId} (${ord.name})</span>
+                            </div>
+                            <span class="text-xs font-bold bg-gray-900 text-white px-2.5 py-1 rounded-lg">🕒 รับอาหาร ${ord.lunchTime} น.</span>
+                        </div>
+                        <ul class="text-xs text-gray-600 space-y-1 mb-2 pl-2 border-l-2 border-orange-300">
+                            ${ord.items.map(i => `<li>• ${i.menuName} (${i.shopName}) - ${i.price} ฿</li>`).join('')}
+                        </ul>
+                        <div class="flex items-center justify-between text-xs pt-2 border-t border-gray-200/70">
+                            <span class="text-gray-500">${ord.note ? 'หมายเหตุ: ' + ord.note : 'ไม่มีหมายเหตุ'}</span>
+                            <span class="font-bold text-sm text-[#ff6b2b]">รวม ${ord.total} ฿</span>
+                        </div>
+                    </div>
+                `).join('');
+            }
         }
 
         // เริ่มต้นโหลดหน้าร้านค้า
